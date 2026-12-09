@@ -4,23 +4,23 @@
 
 ## 1. 下載到 skills 資料夾
 
-依你自己的種類選一個位置，資料夾名稱一定要是 `idiom-scene-video`：
+依你自己的種類選一個位置，資料夾名稱一定要是 `teaching-scene-video`：
 
 | Agent | 位置 |
 |---|---|
-| Claude Code（個人，所有專案都能用） | `~/.claude/skills/idiom-scene-video` |
-| Claude Code（只給目前專案） | `<專案>/.claude/skills/idiom-scene-video` |
-| OpenAI Codex CLI | `~/.codex/skills/idiom-scene-video` |
+| Claude Code（個人，所有專案都能用） | `~/.claude/skills/teaching-scene-video` |
+| Claude Code（只給目前專案） | `<專案>/.claude/skills/teaching-scene-video` |
+| OpenAI Codex CLI | `~/.codex/skills/teaching-scene-video` |
 | 其他支援 SKILL.md 的 agent | 該 agent 的 skills 資料夾 |
 
 ```bash
-git clone https://github.com/chuoneone/idiom-scene-video.git ~/.claude/skills/idiom-scene-video
+git clone https://github.com/chuoneone/teaching-scene-video.git ~/.claude/skills/teaching-scene-video
 ```
 
 Windows PowerShell：
 
 ```powershell
-git clone https://github.com/chuoneone/idiom-scene-video.git "$env:USERPROFILE\.claude\skills\idiom-scene-video"
+git clone https://github.com/chuoneone/teaching-scene-video.git "$env:USERPROFILE\.claude\skills\teaching-scene-video"
 ```
 
 已經裝過要更新：在該資料夾執行 `git pull`。
@@ -28,14 +28,14 @@ git clone https://github.com/chuoneone/idiom-scene-video.git "$env:USERPROFILE\.
 ## 2. 安裝錄影工具的套件
 
 ```bash
-cd ~/.claude/skills/idiom-scene-video/tools
+cd ~/.claude/skills/teaching-scene-video/tools
 npm install
 ```
 
 ## 3. 檢查環境
 
 ```bash
-node ~/.claude/skills/idiom-scene-video/tools/doctor.mjs
+node ~/.claude/skills/teaching-scene-video/tools/doctor.mjs
 ```
 
 它會列出缺少的東西與安裝指令（不會自己安裝）。需要的有：
@@ -64,7 +64,7 @@ node ~/.claude/skills/idiom-scene-video/tools/doctor.mjs
 ## 5.（選用）試跑範例
 
 ```bash
-node ~/.claude/skills/idiom-scene-video/tools/make_video.mjs ~/.claude/skills/idiom-scene-video/examples/shou-zhu-dai-tu --step stills
+node ~/.claude/skills/teaching-scene-video/tools/make_video.mjs ~/.claude/skills/teaching-scene-video/examples/shou-zhu-dai-tu --step stills
 ```
 
 會在 `examples/shou-zhu-dai-tu/out/sheet.jpg` 產生截圖總覽，看得到就代表錄影工具正常。

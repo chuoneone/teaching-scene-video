@@ -1,4 +1,4 @@
-<h1 align="center">教學動畫影片 Skill · idiom-scene-video</h1>
+<h1 align="center">教學動畫影片 Skill · teaching-scene-video</h1>
 
 <p align="center">
   <b>老師跟 AI agent 說想做什麼，先回答幾個問題，就能得到一支有旁白、字幕和原創配樂的 SVG 動畫影片。</b><br>
@@ -23,7 +23,7 @@
 在 Claude Code、Codex 或其他支援 skill 的 AI agent 裡貼上：
 
 ```
-請幫我安裝這個 skill：https://github.com/chuoneone/idiom-scene-video
+請幫我安裝這個 skill：https://github.com/chuoneone/teaching-scene-video
 照 repo 裡的 INSTALL.md 做。
 ```
 
@@ -91,7 +91,7 @@ references/
   fact-check.md             查證：成語典故、社會技巧寫法、課程內容
   sound.md                  配樂和聲與音效規則
   checklist.md              交件前驗收清單
-templates/idiom-skeleton.html   可以直接打開的動畫骨架
+templates/scene-skeleton.html   可以直接打開的動畫骨架
 tools/make_video.mjs        旁白 → 時間軸 → 截圖審查 → 錄影 → 混音 → SRT
 tools/doctor.mjs            環境檢查
 examples/shou-zhu-dai-tu/   範例：成語「守株待兔」

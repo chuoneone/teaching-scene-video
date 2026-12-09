@@ -1,4 +1,4 @@
-# 骨架引擎 API（templates/idiom-skeleton.html）
+# 骨架引擎 API（templates/scene-skeleton.html）
 
 骨架分三塊要改：**① 色票**（`:root`）、**② 腳本**（`#script-data`）、**③ 分鏡**（`SHOT_DEFS`）。其他（時間軸、卡片、字幕、轉場、配樂、錄影介面）都不用動。
 

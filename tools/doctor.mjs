@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* doctor.mjs｜檢查 idiom-scene-video 需要的環境，缺什麼就印出安裝指令（不會自己安裝） */
+/* doctor.mjs｜檢查 teaching-scene-video 需要的環境，缺什麼就印出安裝指令（不會自己安裝） */
 import fs from 'fs';
 import path from 'path';
 import { spawnSync, execSync } from 'child_process';
@@ -13,7 +13,7 @@ const ok = (m) => console.log('  ✔ ' + m), bad = (m, fix) => { console.log('  
 let missing = 0;
 const ver = (cmd, args = ['--version']) => { const r = spawnSync(cmd, args, { encoding: 'utf8', shell: win }); return r.status === 0 ? (r.stdout || r.stderr).split('\n')[0].trim() : null; };
 
-console.log('idiom-scene-video 環境檢查\n');
+console.log('teaching-scene-video 環境檢查\n');
 const nv = Number(process.versions.node.split('.')[0]);
 nv >= 18 ? ok(`Node.js ${process.versions.node}`) : bad(`Node.js ${process.versions.node}（需要 18 以上）`, 'https://nodejs.org 下載 LTS 版');
 

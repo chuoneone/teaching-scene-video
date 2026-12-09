@@ -1,5 +1,6 @@
 tools/node_modules/
 idiom-videos/
+teaching-videos/
 **/out/
 **/voice/
 timing.json
