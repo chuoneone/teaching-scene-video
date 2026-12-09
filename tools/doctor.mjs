@@ -42,5 +42,5 @@ const fonts = win ? ['C:/Windows/Fonts/msjhbd.ttc', 'C:/Windows/Fonts/kaiu.ttf']
 if (fonts.length) fonts.every(f => fs.existsSync(f)) ? ok('中文字型（字幕：微軟正黑體／蘋方；片頭：標楷體／楷體）') : console.log('  ! 找不到部分中文字型，畫面可能改用其他字型，交件前請截圖確認');
 else console.log('  ! Linux：請安裝 fonts-noto-cjk（sudo apt install fonts-noto-cjk），並確認片頭的楷體字型');
 
-console.log(missing ? `\n還缺 ${missing} 項。請先徵得使用者同意，再照上面的指令安裝。` : '\n全部就緒，可以開始做成語動畫。');
+console.log(missing ? `\n還缺 ${missing} 項。請先徵得使用者同意，再照上面的指令安裝。` : '\n全部就緒，可以開始做教學動畫。');
 process.exit(missing ? 1 : 0);
