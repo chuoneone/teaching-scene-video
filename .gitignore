@@ -1,0 +1,7 @@
+tools/node_modules/
+idiom-videos/
+**/out/
+**/voice/
+timing.json
+.DS_Store
+Thumbs.db

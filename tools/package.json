@@ -1,0 +1,13 @@
+{
+  "name": "idiom-scene-video-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "把成語動畫 HTML 錄成 MP4 的工具（idiom-scene-video skill）",
+  "type": "module",
+  "scripts": {
+    "doctor": "node doctor.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}
