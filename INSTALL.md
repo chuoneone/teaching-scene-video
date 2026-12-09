@@ -51,10 +51,15 @@ node ~/.claude/skills/idiom-scene-video/tools/doctor.mjs
 
 安裝完成後，跟使用者說：
 
-> 安裝好了！現在可以直接跟我說想做哪個成語，例如「幫我做一支守株待兔的成語動畫」。開始之前我會先問你幾個問題（給誰看、多長、畫風、旁白聲音、要哪些段落），也會讓你確認腳本、試聽旁白，確認後才會生成影片。
+> 安裝好了！現在可以直接跟我說想做什麼教學動畫，例如：
+> - 「幫我做一支守株待兔的成語動畫」
+> - 「做一個社會技巧動畫：排隊時不插隊」
+> - 「做自然課『植物的身體』的課前動畫」
+>
+> 開始之前我會先問你幾個問題（類型、給誰看、多長、畫風、旁白聲音、內容細節），也會讓你確認腳本、試聽旁白，確認後才會生成影片。
 
 - Claude Code 需要**重新開一個對話**（或重新啟動）才會載入新的 skill。
-- 不支援自動載入 skill 的 agent：之後使用者要做成語動畫時，先讀 `SKILL.md` 再照著做。
+- 不支援自動載入 skill 的 agent：之後使用者要做教學動畫時，先讀 `SKILL.md` 再照著做。
 
 ## 5.（選用）試跑範例
 
@@ -62,4 +67,4 @@ node ~/.claude/skills/idiom-scene-video/tools/doctor.mjs
 node ~/.claude/skills/idiom-scene-video/tools/make_video.mjs ~/.claude/skills/idiom-scene-video/examples/shou-zhu-dai-tu --step stills
 ```
 
-會在 `examples/shou-zhu-dai-tu/out/sheet.jpg` 產生 27 張截圖拼成的總覽，看得到就代表錄影工具正常。
+會在 `examples/shou-zhu-dai-tu/out/sheet.jpg` 產生截圖總覽，看得到就代表錄影工具正常。

@@ -27,7 +27,7 @@ const SHOT_DEFS = {
 };
 ```
 
-- key 要跟腳本 `shots[].id` 一樣。片頭、卷軸、片尾卡由引擎畫，`SHOT_DEFS` 裡只要補 `sfx`、`cine`，也可以再加 `build`／`render` 疊東西上去。
+- key 要跟腳本 `shots[].id` 一樣。片頭、卷軸、步驟、問題、片尾卡由引擎畫（欄位見 `story-and-shots.md` 的「卡片型別」），`SHOT_DEFS` 裡只要補 `sfx`、`cine`，也可以再加 `build`／`render` 疊東西上去。
 - `render(lt)` 收到的 lt 可能是負的或超過 `dur`（轉場重疊的那一小段），動畫函式要能接受，用 `seg()` 夾住就好。
 
 ### `ctx` 有什麼
@@ -62,13 +62,20 @@ const SHOT_DEFS = {
 | `P.tufts(g, x0, x1, y, {h, seed, fill})` | 一排草叢（前景框景常用） |
 | `P.tree(g, x, y, s, {leaf, leafDk})` | 闊葉樹 |
 | `P.house(g, x, y, s)` | 古代夯土小屋 |
+| `P.classroom(g, {floorY})` | 現代教室整面背景（牆、窗、黑板、時鐘、地板），回傳 `{hourH, minH}` 可轉動時鐘指針 |
+| `P.desk(g, x, y, w, h)` | 書桌（x 是左緣、y 是地板、h 是桌面高度） |
+| `P.chair(g, x, y, h)` | 凳子（x 是中心） |
+
+坐著的人與桌椅高度：`s` 倍的人坐下時，臀部約在地板上方 `32·s`，肩膀約 `88·s`；凳子高約 `35·s`、桌面高約 `57·s`。範例 `examples/raise-hand/` 用 `s=2.3`、凳子 80、桌子 132。
 
 換畫風時改 `P` 與 `makePerson`，所有分鏡會一起換。新的道具也加進 `P`，不要散在各格裡。
 
-## 人物 `makePerson(parent, {cloth, hair, scarf, filter})`
+## 人物 `makePerson(parent, {cloth, outfit, hair, scarf, filter})`
 
 - 原點在兩腳中間的地面，`s=1` 身高約 165 px。故事主角建議 `s` 1.5～2.4。
-- `cloth`：`cloth1`／`cloth2`／`cloth3`（色票裡要有 `--clothN` 與 `--clothN-dk`）；`hair: 'scarf'` 改戴頭巾。
+- `cloth`：`cloth1`～`cloth4`（色票裡要有 `--clothN` 與 `--clothN-dk`）。
+- `outfit`：預設古代及膝短衣；`'modern'` 現代 T 恤＋長褲（褲子色 `--pants`）。
+- `hair`：預設髮髻；`'short'` 短髮、`'ponytail'` 馬尾、`'long'` 長髮、`'scarf'` 頭巾（`scarf` 指定顏色）。
 - 拿東西：把道具畫進 `P.hand`（手掌位置的 `<g>`），會跟著前手臂轉。
 - 姿勢 `P.pose({...})`：
 
@@ -84,10 +91,13 @@ const SHOT_DEFS = {
 | `sit` | 0～1 坐下（腳往前收、身體降低） |
 | `bob` | 身體上下（呼吸、走路起伏） |
 | `blink` | 閉眼 |
-| `mouth` | `'o'` 驚訝、`'sad'` 難過，預設微笑 |
+| `mouth` | `'o'` 驚訝／說話、`'sad'` 難過、`'grin'` 開心大笑、`'flat'` 平靜，預設微笑 |
+| `brow` | `'up'` 驚訝、`'angry'` 生氣、`'worried'` 擔心，預設自然 |
 
 - 走路：`const w = walkTo(lt, x0, x1, t0, t1, s); hero.pose({x: w.x, y, dir: w.dir, s, ...w.g})`。有加減速，腳步由距離算出來不會滑。`t1 - t0` 要讓速度落在每秒約 125·s px（0.75 個身高），太快就把時間拉長。
 - 站著：`...idle(lt, seed)` 給呼吸與眨眼，不要踏步。
+- 舉手：`armF` 約 145～150 度。170 度以上手會躲到頭後面看不到。
+- 說話：`mouth` 在 `'o'` 與預設之間切換（例如 `Math.sin(lt * 7) > .2 ? 'o' : null`），不要太快。
 - 動作（揮鋤頭、撿東西）：自己用 `seg()` 組，例如 `armF: 40 + 100 * Math.abs(Math.sin(lt * 2.4))`；週期約 1～1.5 秒，不要太快。
 
 ## 動物與其他角色

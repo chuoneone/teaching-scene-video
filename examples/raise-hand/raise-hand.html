@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社會技巧｜上課想說話，先舉手</title>
+<!--
+  成語動畫骨架（idiom-scene-video）
+  - 單一 HTML：SVG＋原生 JavaScript，沒有外部函式庫、圖檔、音檔、字型服務
+  - 畫面完全由時間決定：window.__renderAt(t) 給同一個 t 永遠畫出同一格（錄影用）
+  - 直接雙擊打開＝預覽模式（下方有播放列）；網址加 ?render=1＝錄影模式（無播放列）
+  - 要改的只有三塊：① 色票（:root）、② 腳本（#script-data）、③ 分鏡（SHOT_DEFS）
+  - 風格與手法來自《SVG 動畫圖鑑》svg-scene-atlas（MIT），見 skill 的 NOTICE.md
+-->
+<style>
+:root{
+  /* ========== ① 色票：所有顏色集中在這裡 ==========
+     成對的寫成 --d-名稱（白天）、--k-名稱（黃昏）、--n-名稱（夜晚），
+     引擎依分鏡的時段 tod 內插，輸出成 --名稱 給 SVG 用（例如 fill="var(--sky1)"） */
+  --d-sky1:#9fd3ea; --k-sky1:#f0a77a; --n-sky1:#121a38;
+  --d-sky2:#f4ecd2; --k-sky2:#f8d9a8; --n-sky2:#33406a;
+  --d-far:#b9cdb7;  --k-far:#c79a8f;  --n-far:#2a3552;
+  --d-mid:#8fb58a;  --k-mid:#a07a64;  --n-mid:#1f2b42;
+  --d-near:#6a9a5f; --k-near:#7a5a44; --n-near:#172234;
+  --d-ground:#c9a86a; --k-ground:#a8794e; --n-ground:#2a2a3a;
+  --d-veil:#ffffff; --k-veil:#ff9a6a; --n-veil:#1a2350;   /* 全畫面 multiply 罩色 */
+
+  /* —— 固定色（不分時段）—— */
+  --paper:#f3ead6; --paper-dk:#e2d3b2;
+  --ink:#2a2622; --ink-soft:#5a524a;
+  --red:#c8402e; --red-dk:#8e2a1e; --gold:#e0a63a;
+  --skin:#f1c9a0; --skin-dk:#d9a77c;
+  --hair:#2b2420;
+  --cloth1:#5f7d9c; --cloth1-dk:#465f78;   /* 主角衣服 */
+  --cloth2:#b8674a; --cloth2-dk:#8f4c35;   /* 配角衣服 */
+  --cloth3:#8a9a5b; --cloth3-dk:#6b7a42;
+  --cloth4:#e0a43c; --cloth4-dk:#b97f22;   /* 現代角色上衣 */
+  --pants:#3f4d63; --pants-dk:#2e394b;     /* 現代長褲 */
+  --wall:#eadcbd; --floor:#b48d5c; --board:#3b5747; --chalk:#f2efe4;
+  --trunk:#6b4a32; --trunk-dk:#4e3524;
+  --leaf:#5e8f4e; --leaf-dk:#456f3a;
+  --sun:#ffd76a; --moon:#f4f1dc; --cloud:#fffaf0;
+
+  /* —— 字幕與卡片 —— */
+  --sub-fg:#ffffff; --sub-stroke:#1d1a17; --sub-bg:#1d1a17;
+  --card-paper:#f6efdc; --card-ink:#2a2622; --accent:#c8402e;
+  --font-sub:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+  --font-brush:"DFKai-SB","BiauKai","標楷體","Kaiti TC",serif;
+}
+html,body{margin:0;background:#151311;height:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-sub)}
+#stage{position:relative;width:min(100vw,calc((100vh - 56px) * 16 / 9));aspect-ratio:16/9;line-height:0}
+#film{display:block;width:100%;height:100%;background:var(--paper)}
+#film text{font-family:var(--font-sub)}
+#film .brush{font-family:var(--font-brush)}
+.ui{display:flex;gap:12px;align-items:center;width:min(100vw,calc((100vh - 56px) * 16 / 9));height:56px;color:#ddd;font-size:14px;box-sizing:border-box;padding:0 8px}
+.ui button{background:#2c2925;color:#fff;border:1px solid #4a453e;border-radius:999px;padding:8px 16px;font:600 14px var(--font-sub);cursor:pointer}
+.ui input{flex:1;accent-color:#c8402e}
+.ui .t{font:600 14px ui-monospace,Consolas,monospace;min-width:7em;text-align:right}
+body.render .ui{display:none}
+body.render #stage{width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<div id="stage">
+<svg id="film" viewBox="0 0 1920 1080" role="img" aria-label="社會技巧動畫：上課想說話，先舉手">
+  <defs>
+    <!-- 天空漸層（顏色跟著時段變） -->
+    <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/>
+    </linearGradient>
+    <!-- 剪紙層疊：每層紙板的投影，越近越深 -->
+    <filter id="shFar" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1a120e" flood-opacity=".22"/></filter>
+    <filter id="sh" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#1a120e" flood-opacity=".32"/></filter>
+    <filter id="shNear" x="-8%" y="-15%" width="116%" height="140%"><feDropShadow dx="2" dy="8" stdDeviation="7" flood-color="#1a120e" flood-opacity=".42"/></filter>
+    <filter id="shA" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="1.5" dy="3" stdDeviation="2" flood-color="#1a120e" flood-opacity=".38"/></filter>
+    <!-- 墨水畫：毛筆暈開的毛邊（只套靜態圖層） -->
+    <filter id="inkEdge" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="blur6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur20" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="20"/></filter>
+    <!-- 轉場用：水墨暈開的遮罩邊緣 -->
+    <filter id="inkMaskF" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="3" seed="11" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="140" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <radialGradient id="cineShadeG" cx=".5" cy=".5" r=".72"><stop offset=".5" style="stop-color:#000;stop-opacity:0"/><stop offset="1" style="stop-color:#000;stop-opacity:.45"/></radialGradient>
+    <radialGradient id="cineLightG" cx=".5" cy=".45" r=".5"><stop offset="0" style="stop-color:#fff3dc;stop-opacity:.10"/><stop offset="1" style="stop-color:#fff3dc;stop-opacity:0"/></radialGradient>
+    <radialGradient id="sunGlowG"><stop offset="0" style="stop-color:var(--sun);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
+  </defs>
+
+  <!-- ===== 圖層順序：分鏡 → 夜色罩 → 燈光 → 紙紋 → 表演氛圍 → 字幕 → 黑場 ===== -->
+  <g id="world"></g>
+  <rect id="veil" width="1920" height="1080" fill="var(--veil)" style="mix-blend-mode:multiply" opacity="0" pointer-events="none"/>
+  <g id="lightLayer"></g>
+  <image id="paperTex" x="0" y="0" width="1920" height="1080" preserveAspectRatio="none" style="mix-blend-mode:multiply" opacity=".28" pointer-events="none"/>
+  <g id="cineFx" opacity="0" pointer-events="none">
+    <rect width="1920" height="1080" fill="url(#cineShadeG)"/>
+    <rect width="1920" height="1080" fill="url(#cineLightG)"/>
+  </g>
+  <g id="subs" opacity="0">
+    <rect id="subBg" x="0" y="0" width="10" height="10" rx="14" fill="var(--sub-bg)" opacity=".42"/>
+    <text id="subText" x="960" y="1004" text-anchor="middle" font-size="52" font-weight="700"
+      fill="var(--sub-fg)" stroke="var(--sub-stroke)" stroke-width="7" stroke-linejoin="round" style="paint-order:stroke"></text>
+  </g>
+  <rect id="blackout" width="1920" height="1080" fill="#000" opacity="1" pointer-events="none"/>
+</svg>
+</div>
+<div class="ui">
+  <button id="btnPlay" type="button">▶ 播放</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="時間">
+  <span class="t" id="clock">0.0 / 0.0</span>
+</div>
+
+<!-- ===== ② 腳本：旁白、字幕、分鏡的唯一來源（tools/make_video.mjs 也讀這裡） =====
+  最上層：title（片頭大字，成語就寫成語）、zhuyin（每字注音，可省略）、seal（片頭印章字，預設「成語」，
+          可寫「社會技巧」「今天學」，空字串＝不蓋章）、subtitle 或 source（片頭小字）、voice、rate
+  shots[].type：title（片頭）｜story（故事，預設）｜scroll（卷軸文字卡）｜steps（步驟卡）｜question（問題卡）｜end（片尾）
+  shots[].items：steps 的步驟（最多 4 項，旁白句數＝步驟數時一句對一項）
+  shots[].pause：question 結尾留給學生討論的秒數（畫面右下角有計時圈）
+  shots[].lines：這一格要唸的旁白，一句一個字串；數字寫國字
+                 TTS 唸錯破音字時改寫成 {"text":"字幕用的正確字","say":"給 TTS 唸的同音字"}
+  shots[].mood：calm｜happy｜tense｜sad（配樂氣氛）
+  shots[].trans：fade｜ink｜cut（進場轉場，預設 fade）
+  其他可選：lead／tail（句前句後留白秒數）、min（最短秒數）、heading／body（卡片文字，【】內用強調色）
+-->
+<script id="script-data" type="application/json">
+{
+  "title": "上課想說話，先舉手",
+  "seal": "社會技巧",
+  "subtitle": "社會技巧小故事",
+  "voice": "zh-TW-HsiaoChenNeural",
+  "rate": "-10%",
+  "shots": [
+    { "id": "title", "type": "title", "mood": "happy", "lines": ["上課想說話，先舉手。"] },
+    { "id": "s1", "mood": "calm", "trans": "ink", "lines": ["上課的時候，老師在前面說話，同學們都在認真聽。"] },
+    { "id": "s2", "mood": "happy", "tail": 1.2, "lines": ["我突然想到一個好點子，好想馬上說出來！"] },
+    { "id": "s3", "mood": "calm", "tail": 1.0, "lines": ["可是，如果我直接大聲說，老師會被打斷，同學也會嚇一跳。"] },
+    { "id": "steps", "type": "steps", "mood": "calm", "heading": "我可以這樣做", "items": ["先把手【舉高】", "安靜地【等】老師叫我", "輪到我，再【說出來】"], "lines": ["第一，先把手舉高。", "第二，安靜地等老師叫我。", "第三，輪到我，再說出來。"] },
+    { "id": "s4", "mood": "happy", "tail": 1.6, "lines": ["我舉起手，安靜地等。", "老師叫了我的名字，我就可以說了。大家都認真聽我說！"] },
+    { "id": "question", "type": "question", "mood": "calm", "pause": 3, "body": "如果老師還沒叫到你，\n你可以怎麼做呢？", "lines": ["想一想，如果老師還沒叫到你，你可以怎麼做呢？"] },
+    { "id": "end", "type": "end", "mood": "happy", "body": "舉手等一等，輪到我再說", "lines": ["舉手等一等，輪到我再說！"] }
+  ]
+}
+</script>
+<!-- 真實旁白時間：由 tools/make_video.mjs 產生旁白後寫入；空的時候用字數估算 -->
+<script id="timing-data" type="application/json">{"total":61.308126,"shots":[{"id":"title","type":"title","idx":0,"start":0,"lines":[{"key":"S0_L0","text":"上課想說話，先舉手。","file":"voice/S0_L0.wav","start":0.9,"dur":2.37175,"end":3.27175,"rel":0.9,"relEnd":3.27175}],"trans":"cut","mood":"happy","dur":4.8717500000000005,"end":4.8717500000000005},{"id":"s1","type":"story","idx":1,"start":4.8717500000000005,"lines":[{"key":"S1_L0","text":"上課的時候，老師在前面說話，同學們都在認真聽。","file":"voice/S1_L0.wav","start":5.3717500000000005,"dur":5.133167,"end":10.504917,"rel":0.5,"relEnd":5.633167}],"trans":"ink","mood":"calm","dur":6.433167,"end":11.304917},{"id":"s2","type":"story","idx":2,"start":11.304917,"lines":[{"key":"S2_L0","text":"我突然想到一個好點子，好想馬上說出來！","file":"voice/S2_L0.wav","start":11.804917,"dur":3.877792,"end":15.682709,"rel":0.5,"relEnd":4.3777919999999995}],"trans":"fade","mood":"happy","dur":5.577792,"end":16.882709},{"id":"s3","type":"story","idx":3,"start":16.882709,"lines":[{"key":"S3_L0","text":"可是，如果我直接大聲說，老師會被打斷，同學也會嚇一跳。","file":"voice/S3_L0.wav","start":17.382709,"dur":6.059667,"end":23.442376,"rel":0.5,"relEnd":6.559667}],"trans":"fade","mood":"calm","dur":7.559667,"end":24.442376},{"id":"steps","type":"steps","idx":4,"start":24.442376,"lines":[{"key":"S4_L0","text":"第一，先把手舉高。","file":"voice/S4_L0.wav","start":25.342375999999998,"dur":1.978,"end":27.320376,"rel":0.9,"relEnd":2.878},{"key":"S4_L1","text":"第二，安靜地等老師叫我。","file":"voice/S4_L1.wav","start":27.640376,"dur":2.483417,"end":30.123793,"rel":3.198,"relEnd":5.681417},{"key":"S4_L2","text":"第三，輪到我，再說出來。","file":"voice/S4_L2.wav","start":30.443793,"dur":2.812083,"end":33.255876,"rel":6.001417,"relEnd":8.8135}],"trans":"fade","mood":"calm","dur":10.2135,"end":34.655876},{"id":"s4","type":"story","idx":5,"start":34.655876,"lines":[{"key":"S5_L0","text":"我舉起手，安靜地等。","file":"voice/S5_L0.wav","start":35.155876,"dur":2.089958,"end":37.245834,"rel":0.5,"relEnd":2.589958},{"key":"S5_L1","text":"老師叫了我的名字，我就可以說了。大家都認真聽我說！","file":"voice/S5_L1.wav","start":37.565834,"dur":5.896542,"end":43.462376000000006,"rel":2.909958,"relEnd":8.8065}],"trans":"fade","mood":"happy","dur":10.4065,"end":45.062376},{"id":"question","type":"question","idx":6,"start":45.062376,"lines":[{"key":"S6_L0","text":"想一想，如果老師還沒叫到你，你可以怎麼做呢？","file":"voice/S6_L0.wav","start":45.962376,"dur":4.570875,"end":50.533251,"rel":0.9,"relEnd":5.470875}],"trans":"fade","mood":"calm","dur":10.070875000000001,"end":55.133251},{"id":"end","type":"end","idx":7,"start":55.133251,"lines":[{"key":"S7_L0","text":"舉手等一等，輪到我再說！","file":"voice/S7_L0.wav","start":56.133251,"dur":2.574875,"end":58.708126,"rel":1,"relEnd":3.574875}],"trans":"fade","mood":"happy","dur":6.174875,"end":61.308126}],"subs":[{"text":"上課的時候 老師在前面說話","start":5.3717500000000005,"end":8.4516502},{"text":"同學們都在認真聽","start":8.4516502,"end":10.504917},{"text":"我突然想到一個好點子","start":11.804917,"end":14.085971117647059},{"text":"好想馬上說出來","start":14.085971117647059,"end":15.682709},{"text":"可是 如果我直接大聲說 老師會被打斷","start":17.382709,"end":21.59812952173913},{"text":"同學也會嚇一跳","start":21.59812952173913,"end":23.442376},{"text":"我舉起手 安靜地等","start":35.155876,"end":37.245834},{"text":"老師叫了我的名字 我就可以說了","start":37.565834,"end":41.31817890909091},{"text":"大家都認真聽我說","start":41.31817890909091,"end":43.462376000000006}],"lines":[{"key":"S0_L0","text":"上課想說話，先舉手。","file":"voice/S0_L0.wav","start":0.9,"dur":2.37175,"end":3.27175,"rel":0.9,"relEnd":3.27175},{"key":"S1_L0","text":"上課的時候，老師在前面說話，同學們都在認真聽。","file":"voice/S1_L0.wav","start":5.3717500000000005,"dur":5.133167,"end":10.504917,"rel":0.5,"relEnd":5.633167},{"key":"S2_L0","text":"我突然想到一個好點子，好想馬上說出來！","file":"voice/S2_L0.wav","start":11.804917,"dur":3.877792,"end":15.682709,"rel":0.5,"relEnd":4.3777919999999995},{"key":"S3_L0","text":"可是，如果我直接大聲說，老師會被打斷，同學也會嚇一跳。","file":"voice/S3_L0.wav","start":17.382709,"dur":6.059667,"end":23.442376,"rel":0.5,"relEnd":6.559667},{"key":"S4_L0","text":"第一，先把手舉高。","file":"voice/S4_L0.wav","start":25.342375999999998,"dur":1.978,"end":27.320376,"rel":0.9,"relEnd":2.878},{"key":"S4_L1","text":"第二，安靜地等老師叫我。","file":"voice/S4_L1.wav","start":27.640376,"dur":2.483417,"end":30.123793,"rel":3.198,"relEnd":5.681417},{"key":"S4_L2","text":"第三，輪到我，再說出來。","file":"voice/S4_L2.wav","start":30.443793,"dur":2.812083,"end":33.255876,"rel":6.001417,"relEnd":8.8135},{"key":"S5_L0","text":"我舉起手，安靜地等。","file":"voice/S5_L0.wav","start":35.155876,"dur":2.089958,"end":37.245834,"rel":0.5,"relEnd":2.589958},{"key":"S5_L1","text":"老師叫了我的名字，我就可以說了。大家都認真聽我說！","file":"voice/S5_L1.wav","start":37.565834,"dur":5.896542,"end":43.462376000000006,"rel":2.909958,"relEnd":8.8065},{"key":"S6_L0","text":"想一想，如果老師還沒叫到你，你可以怎麼做呢？","file":"voice/S6_L0.wav","start":45.962376,"dur":4.570875,"end":50.533251,"rel":0.9,"relEnd":5.470875},{"key":"S7_L0","text":"舉手等一等，輪到我再說！","file":"voice/S7_L0.wav","start":56.133251,"dur":2.574875,"end":58.708126,"rel":1,"relEnd":3.574875}],"estimated":false}</script>
+
+<script>
+(function () {
+'use strict';
+/* =========================================================
+   工具函式
+   ========================================================= */
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+function el(tag, a, p) { const e = document.createElementNS(NS, tag); if (a) for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const f1 = v => Math.round(v * 10) / 10;
+const E = {
+  lin: k => k,
+  inOut: k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2,
+  out: k => 1 - Math.pow(1 - k, 3),
+  in: k => k * k * k,
+  sine: k => -(Math.cos(Math.PI * k) - 1) / 2,
+  back: k => { const c = 1.70158; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+};
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const css = () => getComputedStyle(document.documentElement);
+function hex2rgb(h) { h = h.trim().replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mixHex(a, b, k) { const A = hex2rgb(a), B = hex2rgb(b); return 'rgb(' + A.map((v, i) => Math.round(lerp(v, B[i], k))).join(',') + ')'; }
+const PUNCT = /[，。！？；：、,.!?;:…—「」『』（）()]/;
+
+/* 中文換行：每行最多 n 字，標點不放行首 */
+function wrapCJK(text, n) {
+  const out = []; let cur = '';
+  const chars = [...text];
+  for (let i = 0; i < chars.length; i++) {
+    cur += chars[i];
+    const next = chars[i + 1];
+    if ([...cur.replace(/[【】]/g, '')].length >= n && next && !/[，。！？；：、」』）]/.test(next)) { out.push(cur); cur = ''; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+/* 把「一般【強調】一般」寫成多個 tspan */
+function richText(t, str, accentFill) {
+  str.split(/(【[^】]*】)/).forEach(part => {
+    if (!part) return;
+    const acc = part.startsWith('【');
+    const s = el('tspan', acc ? { fill: accentFill || 'var(--accent)', 'font-weight': 900 } : null, t);
+    s.textContent = acc ? part.slice(1, -1) : part;
+  });
+}
+
+/* =========================================================
+   腳本與時間軸
+   ========================================================= */
+const SCRIPT = JSON.parse($('script-data').textContent);
+const TYPE_DEFAULT = { steps: { lead: .9, tail: 1.4, min: 5 }, question: { lead: .9, tail: 1.6, min: 4 }, title: { lead: .9, tail: 1.6, min: 4.5, trans: 'cut' }, story: { lead: .5, tail: .8 }, scroll: { lead: 1.4, tail: 1.6, min: 5 }, end: { lead: 1.0, tail: 2.6, min: 5 } };
+const TRANS_DUR = { fade: .9, ink: 1.3, cut: 0 };
+const GAP = .32;                // 同一格裡句子之間的停頓
+const CPS = 4.2;                // 沒有真實旁白時，每秒約唸幾個字（估算用）
+
+/* 把一句話切成字幕（照標點切子句，再合併成每段最多 16 字；字幕不留標點，子句間用空格） */
+function subChunks(text) {
+  const clauses = []; let cur = '';
+  for (const ch of text) { if (PUNCT.test(ch) && !/[「」『』]/.test(ch)) { if (cur.trim()) clauses.push(cur.trim()); cur = ''; } else cur += ch; }
+  if (cur.trim()) clauses.push(cur.trim());
+  const groups = []; let g = [];
+  const len = a => [...a.join('')].length;
+  clauses.forEach(c => { if (g.length && len(g) + [...c].length > 16) { groups.push(g); g = []; } g.push(c); });
+  if (g.length) groups.push(g);
+  return groups.map(g => ({ text: g.join(' '), n: len(g) }));
+}
+
+/* durs：{ "S0_L0": 秒數, ... }，沒有的就用字數估算 */
+function computeTiming(durs) {
+  durs = durs || {};
+  let t = 0; const shots = [], subs = [], lines = [];
+  SCRIPT.shots.forEach((s, si) => {
+    const type = s.type || 'story', d = TYPE_DEFAULT[type];
+    const lead = s.lead ?? d.lead, tail = (s.tail ?? d.tail) + (s.pause || 0);   // pause：問題卡留給學生討論的秒數
+    const shot = { id: s.id, type, idx: si, start: t, lines: [], trans: si === 0 ? 'cut' : (s.trans || d.trans || 'fade'), mood: s.mood || (type === 'story' ? 'calm' : 'happy') };
+    let lt = lead;
+    (s.lines || []).forEach((ln, li) => {
+      const text = typeof ln === 'string' ? ln : ln.text;   // {text:'字幕用字', say:'唸法'} 用來修破音字
+      const key = `S${si}_L${li}`;
+      const dur = durs[key] ?? ([...text.replace(PUNCT, '')].length / CPS + .3);
+      const L = { key, text, file: `voice/${key}.wav`, start: t + lt, dur, end: t + lt + dur, rel: lt, relEnd: lt + dur };
+      shot.lines.push(L); lines.push(L);
+      // 字幕：照字數比例分配時間（片頭片尾的卡片本身就是字，不另上字幕）
+      if (type === 'story') {
+        const ch = subChunks(text), tot = ch.reduce((a, c) => a + c.n, 0) || 1; let acc = 0;
+        ch.forEach(c => { const a = L.start + dur * acc / tot; acc += c.n; subs.push({ text: c.text, start: a, end: L.start + dur * acc / tot }); });
+      }
+      lt += dur + GAP;
+    });
+    if (shot.lines.length) lt -= GAP;
+    shot.dur = Math.max(s.min ?? d.min ?? 0, lt + tail);
+    shot.end = t + shot.dur;
+    shots.push(shot); t += shot.dur;
+  });
+  return { total: t, shots, subs, lines, estimated: !Object.keys(durs).length };
+}
+let TIMING = JSON.parse($('timing-data').textContent || 'null') || computeTiming();
+
+/* =========================================================
+   時段（白天 0 → 黃昏 1 → 夜晚 2）：內插色票、夜色罩
+   ========================================================= */
+const TOD_KEYS = ['sky1', 'sky2', 'far', 'mid', 'near', 'ground', 'veil'];
+let TOD_TOK = null, lastTod = -1;
+function setTOD(v) {
+  v = Math.round(clamp(v, 0, 2) * 100) / 100;           // 量化，避免每幀重算
+  if (v === lastTod) return; lastTod = v;
+  if (!TOD_TOK) { const c = css(); TOD_TOK = {}; TOD_KEYS.forEach(k => TOD_TOK[k] = ['d', 'k', 'n'].map(p => c.getPropertyValue(`--${p}-${k}`).trim())); }
+  const root = document.documentElement.style;
+  TOD_KEYS.forEach(k => { const [d, kk, n] = TOD_TOK[k]; root.setProperty('--' + k, v <= 1 ? mixHex(d, kk, v) : mixHex(kk, n, v - 1)); });
+  $('veil').setAttribute('opacity', v <= 1 ? f1(v * .22 * 100) / 100 : f1((.22 + (v - 1) * .43) * 100) / 100);
+}
+
+/* =========================================================
+   共用道具（剪紙層疊風；換畫風時改這裡，所有分鏡一起變）
+   ========================================================= */
+const P = {
+  /* 起伏的山／丘：一整片紙板 */
+  hills(g, o) {
+    const r = rng(o.seed || 1), y = o.y, amp = o.amp || 60, n = o.n || 5, x0 = -200, x1 = 2120;
+    let d = `M${x0} ${y}`; const step = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) { const xa = x0 + i * step, xb = xa + step; d += ` Q${f1(xa + step / 2)} ${f1(y - amp * (.5 + r()))} ${f1(xb)} ${f1(y + (r() - .5) * amp * .3)}`; }
+    d += ` V${o.bottom || 1200} H${x0}Z`;
+    return el('path', { d, fill: o.fill, filter: o.filter || 'url(#sh)' }, g);
+  },
+  /* 雲：幾個橢圓疊成一朵 */
+  cloud(g, x, y, s = 1) {
+    const c = el('g', { transform: `translate(${x} ${y}) scale(${s})`, fill: 'var(--cloud)', filter: 'url(#shFar)' }, g);
+    [[0, 0, 90, 26], [-40, -16, 46, 28], [30, -22, 54, 34], [70, -4, 40, 20]].forEach(([cx, cy, rx, ry]) => el('ellipse', { cx, cy, rx, ry }, c));
+    return c;
+  },
+  sun(g, x, y, r = 60) { const s = el('g', { transform: `translate(${x} ${y})` }, g); el('circle', { r: r * 3, fill: 'url(#sunGlowG)' }, s); el('circle', { r, fill: 'var(--sun)' }, s); return s; },
+  moon(g, x, y, r = 40) { const m = el('g', { transform: `translate(${x} ${y})` }, g); el('circle', { r, fill: 'var(--moon)' }, m); el('circle', { cx: r * .35, cy: -r * .2, r: r * .9, fill: 'var(--sky1)', opacity: .0 }, m); return m; },
+  stars(g, n = 60, seed = 5, yMax = 500) { const r = rng(seed), s = el('g', { fill: '#fff' }, g); for (let i = 0; i < n; i++) el('circle', { cx: f1(r() * 1920), cy: f1(r() * yMax), r: f1(.8 + r() * 1.8), opacity: f1(.4 + r() * .6) }, s); return s; },
+  /* 一排草叢（前景框景常用） */
+  tufts(g, x0, x1, y, o = {}) {
+    const r = rng(o.seed || 3), t = el('g', { fill: o.fill || 'var(--near)', filter: o.filter || 'url(#sh)' }, g);
+    for (let x = x0; x < x1; x += 18 + r() * 30) {
+      const h = (o.h || 40) * (.6 + r() * .8); let d = '';
+      for (let k = -2; k <= 2; k++) d += `M${f1(x + k * 5)} ${y} Q${f1(x + k * 9)} ${f1(y - h * .6)} ${f1(x + k * 13 + (r() - .5) * 6)} ${f1(y - h * (1 - Math.abs(k) * .18))} Q${f1(x + k * 6 + 3)} ${f1(y - h * .4)} ${f1(x + k * 5 + 6)} ${y}Z`;
+      el('path', { d }, t);
+    }
+    return t;
+  },
+  /* 闊葉樹：樹幹＋三團樹冠 */
+  tree(g, x, y, s = 1, o = {}) {
+    const t = el('g', { transform: `translate(${x} ${y}) scale(${s})`, filter: o.filter || 'url(#sh)' }, g);
+    el('path', { d: 'M-14 0 Q-10 -80 -6 -150 L6 -150 Q10 -80 16 0Z', fill: 'var(--trunk)' }, t);
+    el('path', { d: 'M-2 -110 Q-30 -140 -50 -150 M2 -120 Q30 -150 46 -165', stroke: 'var(--trunk)', 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' }, t);
+    const crown = el('g', { fill: o.leaf || 'var(--leaf)' }, t);
+    [[-55, -175, 62], [50, -190, 66], [0, -235, 78]].forEach(([cx, cy, r]) => el('circle', { cx, cy, r }, crown));
+    el('circle', { cx: -10, cy: -200, r: 50, fill: o.leafDk || 'var(--leaf-dk)', opacity: .5 }, crown);
+    return t;
+  },
+  /* 現代教室背景：牆、窗、黑板、時鐘；回傳 {hourH, minH} 讓分鏡轉動時鐘 */
+  classroom(g, o = {}) {
+    el('rect', { x: -300, y: -300, width: 2520, height: 1600, fill: 'var(--wall)' }, g);
+    const win = el('g', { filter: 'url(#sh)' }, g);
+    el('rect', { x: 150, y: 170, width: 420, height: 400, fill: 'var(--trunk)' }, win);
+    el('rect', { x: 170, y: 190, width: 380, height: 360, fill: 'url(#gSky)' }, win);
+    P.cloud(win, 300, 300, .6); P.sun(win, 470, 260, 34);
+    el('path', { d: 'M360 190 V550 M170 370 H550', stroke: 'var(--trunk)', 'stroke-width': 12 }, win);
+    const bd = el('g', { filter: 'url(#sh)' }, g);
+    el('rect', { x: 720, y: 170, width: 860, height: 380, rx: 6, fill: 'var(--trunk-dk)' }, bd);
+    el('rect', { x: 740, y: 190, width: 820, height: 340, fill: 'var(--board)' }, bd);
+    el('path', { d: 'M800 270 q40 -30 80 0 t80 0 t80 0 M800 340 h260 M800 400 h180', stroke: 'var(--chalk)', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', opacity: .8 }, bd);
+    const clk = el('g', { transform: 'translate(1730 250)', filter: 'url(#sh)' }, g);
+    el('circle', { r: 70, fill: 'var(--card-paper)', stroke: 'var(--trunk-dk)', 'stroke-width': 10 }, clk);
+    const hourH = el('path', { d: 'M0 0 V-34', stroke: 'var(--ink)', 'stroke-width': 8, 'stroke-linecap': 'round' }, clk);
+    const minH = el('path', { d: 'M0 0 V-54', stroke: 'var(--ink)', 'stroke-width': 5, 'stroke-linecap': 'round' }, clk);
+    el('rect', { x: -300, y: o.floorY || 880, width: 2520, height: 500, fill: 'var(--floor)', filter: 'url(#sh)' }, g);
+    return { hourH, minH };
+  },
+  /* 書桌（x 是左緣，y 是地板）與凳子（x 是中心） */
+  desk(g, x, y, w = 330, h = 175) { const d = el('g', { filter: 'url(#sh)' }, g); el('rect', { x, y: y - h, width: w, height: 22, rx: 4, fill: 'var(--trunk)' }, d); el('path', { d: `M${x + 20} ${y - h + 22} V${y} M${x + w - 20} ${y - h + 22} V${y}`, stroke: 'var(--trunk-dk)', 'stroke-width': 14 }, d); return d; },
+  chair(g, x, y, h = 75) { const c = el('g', { filter: 'url(#sh)' }, g); el('rect', { x: x - 65, y: y - h, width: 130, height: 16, rx: 4, fill: 'var(--trunk)' }, c); el('path', { d: `M${x - 47} ${y - h + 16} L${x - 53} ${y} M${x + 47} ${y - h + 16} L${x + 53} ${y}`, stroke: 'var(--trunk-dk)', 'stroke-width': 10 }, c); return c; },
+  /* 古代小屋：夯土牆＋黑瓦屋頂 */
+  house(g, x, y, s = 1) {
+    const h = el('g', { transform: `translate(${x} ${y}) scale(${s})`, filter: 'url(#sh)' }, g);
+    el('rect', { x: -110, y: -120, width: 220, height: 120, fill: 'var(--paper-dk)' }, h);
+    el('path', { d: 'M-150 -112 Q0 -132 150 -112 L118 -186 Q0 -198 -118 -186Z', fill: 'var(--ink-soft)' }, h);
+    el('rect', { x: -28, y: -78, width: 56, height: 78, fill: 'var(--trunk-dk)' }, h);
+    el('rect', { x: -88, y: -84, width: 38, height: 34, fill: 'var(--trunk)' }, h);
+    return h;
+  },
+};
+
+/* =========================================================
+   人物骨架（剪紙層疊風）
+   原點在兩腳中間的地面；身高約 165（s=1）。
+   走路：用「走了多遠」算步伐相位，腳不會在地上滑（見 walkTo）。
+   ========================================================= */
+const BODY = { hipY: -66, legL: 64, shY: -122, armL: 54, headY: -146, headR: 18, STEP: 64 };
+function makePerson(parent, o = {}) {
+  const cloth = o.cloth || 'cloth1', shadow = o.filter || 'url(#sh)';
+  const root = el('g', { filter: shadow }, parent);
+  const body = el('g', null, root);                   // 整個人（站、坐、彎腰的位移）
+  const legB = el('g', null, body), armB = el('g', null, body);
+  const torso = el('g', null, body), legF = el('g', null, body), armF = el('g', null, body), head = el('g', null, body);
+  const modern = o.outfit === 'modern';               // outfit:'modern' 現代 T 恤＋長褲；預設古代短褐
+  const mkLeg = (g, dk) => {
+    el('path', { d: `M-7 0 L-6 ${BODY.legL - 6} L7 ${BODY.legL - 6} L7 0Z`, fill: modern ? `var(--${dk ? 'pants-dk' : 'pants'})` : `var(--${dk ? cloth + '-dk' : 'ink-soft'})` }, g);
+    el('path', { d: `M-7 ${BODY.legL - 8} h18 q4 0 4 8 h-22Z`, fill: 'var(--ink)' }, g);  // 布鞋
+  };
+  mkLeg(legB, true); mkLeg(legF, false);
+  // 身體：及膝短衣（短褐）＋腰帶
+  if (modern) {
+    el('rect', { x: -14, y: BODY.hipY - 4, width: 28, height: 22, rx: 6, fill: 'var(--pants)' }, torso);   // 褲頭
+    el('path', { d: `M-19 ${BODY.shY} Q0 ${BODY.shY - 7} 19 ${BODY.shY} L22 ${BODY.hipY + 4} Q0 ${BODY.hipY + 9} -22 ${BODY.hipY + 4}Z`, fill: `var(--${cloth})` }, torso);
+    el('path', { d: `M-7 ${BODY.shY - 3} Q0 ${BODY.shY + 6} 7 ${BODY.shY - 3}`, stroke: `var(--${cloth}-dk)`, 'stroke-width': 3, fill: 'none' }, torso);   // 圓領
+  } else {
+    el('path', { d: `M-20 ${BODY.shY} Q0 ${BODY.shY - 8} 20 ${BODY.shY} L27 ${BODY.hipY + 22} Q0 ${BODY.hipY + 30} -27 ${BODY.hipY + 22}Z`, fill: `var(--${cloth})` }, torso);
+    el('path', { d: `M-4 ${BODY.shY - 4} L10 ${BODY.hipY - 8}`, stroke: `var(--${cloth}-dk)`, 'stroke-width': 4, fill: 'none' }, torso);   // 交領
+    el('rect', { x: -23, y: BODY.hipY - 10, width: 46, height: 9, rx: 3, fill: `var(--${cloth}-dk)` }, torso);
+  }
+  const mkArm = (g, front) => {
+    el('path', { d: `M-8 0 Q-9 ${BODY.armL * .5} -6 ${BODY.armL - 8} L7 ${BODY.armL - 8} Q9 ${BODY.armL * .5} 8 0Z`, fill: `var(--${front ? cloth : cloth + '-dk'})` }, g);
+    el('circle', { cx: 0, cy: BODY.armL - 4, r: 7, fill: 'var(--skin)' }, g);
+  };
+  mkArm(armB, false); mkArm(armF, true);
+  const hand = el('g', { transform: `translate(0 ${BODY.armL - 4})` }, armF);   // 手上拿東西掛這裡
+  // 頭：臉、頭髮、髮髻或頭巾
+  el('rect', { x: -6, y: BODY.headY + 12, width: 12, height: 14, fill: 'var(--skin-dk)' }, head);
+  el('circle', { cx: 0, cy: BODY.headY, r: BODY.headR, fill: 'var(--skin)' }, head);
+  el('path', { d: `M-18 ${BODY.headY + 2} Q-20 ${BODY.headY - 24} 2 ${BODY.headY - 21} Q18 ${BODY.headY - 18} 17 ${BODY.headY - 6} Q4 ${BODY.headY - 12} -8 ${BODY.headY - 6} Q-10 ${BODY.headY + 4} -18 ${BODY.headY + 6}Z`, fill: 'var(--hair)' }, head);
+  if (o.hair === 'ponytail') el('path', { d: `M-16 ${BODY.headY - 10} Q-34 ${BODY.headY - 6} -30 ${BODY.headY + 18} Q-24 ${BODY.headY + 4} -14 ${BODY.headY - 2}Z`, fill: 'var(--hair)' }, head);   // 馬尾
+  if (o.hair === 'long') el('path', { d: `M-18 ${BODY.headY - 8} Q-24 ${BODY.headY + 16} -16 ${BODY.headY + 30} L2 ${BODY.headY + 26} Q-6 ${BODY.headY + 8} -4 ${BODY.headY - 8}Z`, fill: 'var(--hair)' }, head);    // 長髮
+  if (o.hair === 'scarf') el('path', { d: `M-19 ${BODY.headY - 6} Q0 ${BODY.headY - 30} 19 ${BODY.headY - 8} L19 ${BODY.headY - 2} Q0 ${BODY.headY - 18} -19 ${BODY.headY}Z`, fill: `var(--${o.scarf || 'cloth2'})` }, head);
+  else if (!['short', 'ponytail', 'long'].includes(o.hair)) el('circle', { cx: -4, cy: BODY.headY - 22, r: 8, fill: 'var(--hair)' }, head);   // 髮髻（hair:'short' 現代短髮）
+  const eye = el('ellipse', { cx: 9, cy: BODY.headY - 1, rx: 2.2, ry: 2.6, fill: 'var(--ink)' }, head);
+  el('path', { d: `M14 ${BODY.headY + 3} q3 1 2 4`, stroke: 'var(--skin-dk)', 'stroke-width': 2, fill: 'none' }, head);   // 鼻
+  const brow = el('path', { d: `M5 ${BODY.headY - 7} q4 -2 8 0`, stroke: 'var(--hair)', 'stroke-width': 2.4, fill: 'none', 'stroke-linecap': 'round' }, head);
+  const mouth = el('path', { d: `M5 ${BODY.headY + 9} q4 2 7 0`, stroke: 'var(--ink)', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, head);
+  const Pp = { root, body, legB, legF, armB, armF, torso, head, hand, eye, mouth, brow };
+  /* 姿勢：x,y 腳底位置；dir 1 朝右、-1 朝左；角度單位是度（正值＝往前） */
+  Pp.pose = (q) => {
+    const s = q.s ?? o.s ?? 1, dir = q.dir ?? 1;
+    root.setAttribute('transform', `translate(${f1(q.x)} ${f1(q.y)}) scale(${f1(dir * s * 100) / 100} ${s})`);
+    const sit = q.sit || 0, bob = q.bob || 0, lean = q.lean || 0;
+    body.setAttribute('transform', `translate(0 ${f1(sit * 34 + bob)}) rotate(${f1(lean)} 0 ${BODY.hipY})`);
+    const lf = q.legF ?? 0, lb = q.legB ?? 0;
+    legF.setAttribute('transform', `translate(3 ${BODY.hipY}) rotate(${f1(-(lf + sit * 84))})`);
+    legB.setAttribute('transform', `translate(-3 ${BODY.hipY}) rotate(${f1(-(lb + sit * 84))})`);
+    armF.setAttribute('transform', `translate(4 ${BODY.shY + 6}) rotate(${f1(-(q.armF ?? 0))})`);
+    armB.setAttribute('transform', `translate(-6 ${BODY.shY + 6}) rotate(${f1(-(q.armB ?? 0))})`);
+    head.setAttribute('transform', `rotate(${f1(q.head || 0)} 0 ${BODY.headY + 16})`);
+    eye.setAttribute('ry', q.blink ? .5 : 2.6);
+    // 表情：mouth 'o' 驚訝／'sad' 難過／'grin' 開心大笑／'flat' 平淡；brow 'up' 驚訝／'angry' 生氣／'worried' 擔心
+    const hy = BODY.headY, M = { o: `M6 ${hy + 8} a3 3 0 1 0 .1 0`, sad: `M5 ${hy + 11} q4 -3 7 0`, grin: `M4 ${hy + 8} q5 6 10 0 z`, flat: `M5 ${hy + 10} h7` };
+    mouth.setAttribute('d', M[q.mouth] || `M5 ${hy + 9} q4 2 7 0`);
+    mouth.setAttribute('fill', q.mouth === 'grin' ? 'var(--ink)' : 'none');
+    const B = { up: `M5 ${hy - 10} q4 -3 8 0`, angry: `M5 ${hy - 9} l8 3`, worried: `M5 ${hy - 6} l8 -3` };
+    brow.setAttribute('d', B[q.brow] || `M5 ${hy - 7} q4 -2 8 0`);
+  };
+  Pp.pose({ x: 0, y: 0 });
+  return Pp;
+}
+/* 走路的姿勢：dist＝已走的距離（px，含方向無關）；s＝縮放。步速建議每秒約 0.75 個身高（≈125·s px/s） */
+function gait(dist, s = 1) {
+  const ph = Math.PI * dist / (BODY.STEP * s), a = Math.sin(ph) * 30;
+  return { legF: a, legB: -a, armF: -a * .8, armB: a * .8, bob: -Math.abs(Math.sin(ph)) * 2.5 + 2.5 };
+}
+/* 從 x0 走到 x1（t0→t1 秒），帶起步／停步的加減速；回傳 {x, g, moving} */
+function walkTo(lt, x0, x1, t0, t1, s = 1) {
+  const k = seg(lt, t0, t1), e = E.sine(k), x = lerp(x0, x1, e);
+  const g = gait(Math.abs(x - x0), s);
+  const moving = k > 0 && k < 1;
+  if (!moving) { g.legF = g.legB = g.armF = g.armB = 0; g.bob = 0; }
+  return { x, g, moving, dir: x1 >= x0 ? 1 : -1 };
+}
+/* 站著不動時的呼吸與眨眼（不要踏步） */
+function idle(lt, seed = 0) { return { bob: Math.sin(lt * 2.1 + seed) * 1.2, blink: ((lt + seed * .37) % 3.7) < .12 }; }
+
+/* =========================================================
+   片頭、卷軸、片尾（通用卡片）
+   ========================================================= */
+const CARD = {
+  title(g, shot, end) {
+    const chars = [...(SCRIPT.title || SCRIPT.idiom || '')], n = chars.length;
+    const size = Math.min(end ? 190 : 230, 1560 / (n * 1.12)), gap = size * 1.12;
+    const x0 = 960 - gap * (n - 1) / 2, cy = end ? 470 : 520;
+    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+    P.hills(g, { y: 900, amp: 90, n: 4, seed: 4, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    const stroke = el('path', { d: `M${x0 - size * .8} ${cy + 18} Q960 ${cy - 30} ${x0 + gap * (n - 1) + size * .8} ${cy + 6}`, stroke: 'var(--red)', 'stroke-width': size * .9, fill: 'none', opacity: .16, 'stroke-linecap': 'round', filter: 'url(#inkEdge)' }, g);
+    const L = stroke.getTotalLength ? 2600 : 2600; stroke.setAttribute('stroke-dasharray', L);
+    const items = chars.map((c, i) => {
+      const x = x0 + i * gap, cg = el('g', null, g);
+      const clipId = `clip_${shot.id}_${i}`, cp = el('clipPath', { id: clipId }, g), cr = el('rect', { x: x - size * .6, y: cy - size * .9, width: size * 1.2, height: 0 }, cp);
+      const t = el('text', { x, y: cy, 'text-anchor': 'middle', class: 'brush', 'font-size': size, fill: 'var(--card-ink)', 'clip-path': `url(#${clipId})` }, cg); t.textContent = c;
+      const zy = el('text', { x, y: cy + size * .48, 'text-anchor': 'middle', 'font-size': size * .2, fill: 'var(--ink-soft)', opacity: 0 }, cg); zy.textContent = (SCRIPT.zhuyin || [])[i] || '';
+      return { cr, zy, size };
+    });
+    const seal = el('g', { transform: `translate(${x0 + gap * (n - 1) + size * .78} ${cy - size * .55})`, opacity: 0 }, g);
+    el('rect', { x: -40, y: -40, width: 80, height: 80, rx: 6, fill: 'var(--red)' }, seal);
+    const sealTxt = [...(SCRIPT.seal ?? '成語')], sl = sealTxt.length > 2 ? [sealTxt.slice(0, 2).join(''), sealTxt.slice(2, 4).join('')] : [sealTxt.join('')];
+    if (!sealTxt.length) seal.setAttribute('display', 'none');
+    sl.forEach((ln, i) => { const st = el('text', { x: 0, y: sl.length > 1 ? (i ? 30 : -4) : 14, 'text-anchor': 'middle', 'font-size': sl.length > 1 ? 28 : 34, class: 'brush', fill: 'var(--card-paper)' }, seal); st.textContent = ln; });
+    const sub = el('text', { x: 960, y: cy + size * .48 + 110, 'text-anchor': 'middle', 'font-size': 46, fill: 'var(--ink-soft)', opacity: 0 }, g);
+    if (end && SCRIPT.shots[shot.idx].body) richText(sub, SCRIPT.shots[shot.idx].body); else sub.textContent = SCRIPT.subtitle || SCRIPT.source || '';
+    return { stroke, L, items, seal, sub, cy, size };
+  },
+  titleRender(o, lt) {
+    o.stroke.setAttribute('stroke-dashoffset', f1(o.L * (1 - E.out(seg(lt, .1, 1.2)))));
+    o.items.forEach((it, i) => {
+      const iv = Math.min(.32, 2.4 / o.items.length), k = E.inOut(seg(lt, .35 + i * iv, .35 + i * iv + .55));   // 字多時每字寫快一點
+      it.cr.setAttribute('height', f1(it.size * 1.25 * k));
+      it.zy.setAttribute('opacity', f1(seg(lt, 1.6 + i * .08, 2.1 + i * .08) * 100) / 100);
+    });
+    const ks = seg(lt, 1.9, 2.15);
+    o.seal.setAttribute('opacity', ks > 0 ? 1 : 0);
+    const sc = lerp(1.5, 1, E.out(ks));
+    const tr = o.seal.getAttribute('transform').replace(/ scale\([^)]*\)| rotate\([^)]*\)/g, '');
+    o.seal.setAttribute('transform', `${tr} rotate(-6) scale(${f1(sc * 100) / 100})`);
+    o.sub.setAttribute('opacity', f1(seg(lt, 2.4, 3.0) * 100) / 100);
+  },
+  /* 步驟卡：heading＋items（最多 4 項）；每項跟著對應的旁白句出現，正在講的那一項會亮起來 */
+  steps(g, shot) {
+    const s = SCRIPT.shots[shot.idx], items = (s.items || []).slice(0, 4), n = items.length;
+    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+    P.hills(g, { y: 960, amp: 90, n: 4, seed: 6, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    const head = el('g', { opacity: 0 }, g);
+    const hw = [...(s.heading || '我可以這樣做')].length * 64 + 120;
+    el('rect', { x: 960 - hw / 2, y: 96, width: hw, height: 104, rx: 52, fill: 'var(--accent)', filter: 'url(#shA)' }, head);
+    const ht = el('text', { x: 960, y: 168, 'text-anchor': 'middle', 'font-size': 60, 'font-weight': 900, fill: '#fff' }, head); ht.textContent = s.heading || '我可以這樣做';
+    const rowH = Math.min(170, 640 / Math.max(1, n)), top = 250 + (680 - rowH * n) / 2;
+    const rows = items.map((txt, i) => {
+      const y = top + i * rowH, gg = el('g', { opacity: 0 }, g);
+      const card = el('rect', { x: 330, y: y + 8, width: 1260, height: rowH - 26, rx: 28, fill: '#fffdf6', stroke: 'var(--paper-dk)', 'stroke-width': 4, filter: 'url(#shA)' }, gg);
+      el('circle', { cx: 420, cy: y + rowH / 2 - 5, r: 46, fill: 'var(--accent)' }, gg);
+      const nt = el('text', { x: 420, y: y + rowH / 2 + 15, 'text-anchor': 'middle', 'font-size': 56, 'font-weight': 900, fill: '#fff' }, gg); nt.textContent = i + 1;
+      const t = el('text', { x: 500, y: y + rowH / 2 + 18, 'font-size': Math.min(62, rowH * .42), 'font-weight': 700, fill: 'var(--card-ink)' }, gg); richText(t, txt);
+      return { gg, card, y };
+    });
+    return { head, rows };
+  },
+  stepsRender(o, lt, shot) {
+    o.head.setAttribute('opacity', f1(seg(lt, .1, .5) * 100) / 100);
+    const n = o.rows.length, L = shot.lines;
+    const at = i => L.length === n ? L[i].rel - .15 : lerp(L[0] ? L[0].rel : .6, L.length ? L[L.length - 1].relEnd - 1 : 3, i / Math.max(1, n));
+    const endAt = i => L.length === n ? L[i].relEnd : at(i + 1);
+    o.rows.forEach((r, i) => {
+      const k = E.out(seg(lt, at(i), at(i) + .45)), on = lt >= at(i) && lt < endAt(i) + .1;
+      r.gg.setAttribute('opacity', f1(k * 100) / 100);
+      r.gg.setAttribute('transform', `translate(${f1((1 - k) * 60)} 0)`);
+      r.card.setAttribute('stroke', on ? 'var(--accent)' : 'var(--paper-dk)');
+    });
+  },
+  /* 問題卡：大問號＋問題（body）；pause 秒數內顯示一圈慢慢走完的討論計時 */
+  question(g, shot) {
+    const s = SCRIPT.shots[shot.idx];
+    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+    P.hills(g, { y: 960, amp: 90, n: 4, seed: 12, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    const q = el('g', { transform: 'translate(960 300)' }, g);
+    el('circle', { r: 130, fill: 'var(--accent)', filter: 'url(#shNear)' }, q);
+    const qt = el('text', { y: 62, 'text-anchor': 'middle', 'font-size': 190, 'font-weight': 900, fill: '#fff' }, q); qt.textContent = '？';
+    const hd = el('text', { x: 960, y: 520, 'text-anchor': 'middle', 'font-size': 46, fill: 'var(--ink-soft)', opacity: 0 }, g); hd.textContent = s.heading || '想一想';
+    const rows = (s.body || (s.lines || []).map(l => typeof l === 'string' ? l : l.text).join('')).split(/\n/).flatMap(p => wrapCJK(p, 15)).slice(0, 3).map((ln, i) => {
+      const t = el('text', { x: 960, y: 640 + i * 100, 'text-anchor': 'middle', 'font-size': 76, 'font-weight': 900, fill: 'var(--card-ink)', opacity: 0 }, g); richText(t, ln); return t;
+    });
+    let ring = null;
+    if (s.pause) { ring = el('circle', { cx: 1760, cy: 940, r: 54, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 12, transform: 'rotate(-90 1760 940)', 'stroke-dasharray': f1(2 * Math.PI * 54), opacity: 0 }, g); }
+    return { q, hd, rows, ring, pause: s.pause || 0 };
+  },
+  questionRender(o, lt, shot) {
+    const k = E.back(seg(lt, .05, .6));
+    o.q.setAttribute('transform', `translate(960 300) scale(${f1(Math.max(.01, k) * 100) / 100}) rotate(${f1(Math.sin(lt * 2.2) * 4)})`);
+    o.hd.setAttribute('opacity', f1(seg(lt, .4, .8) * 100) / 100);
+    o.rows.forEach((r, i) => r.setAttribute('opacity', f1(seg(lt, .7 + i * .3, 1.1 + i * .3) * 100) / 100));
+    if (o.ring) {
+      const p0 = shot.dur - o.pause - .6, kk = seg(lt, p0, p0 + o.pause), C = 2 * Math.PI * 54;
+      o.ring.setAttribute('opacity', lt > p0 ? 1 : 0); o.ring.setAttribute('stroke-dashoffset', f1(C * kk));
+    }
+  },
+  scroll(g, shot) {
+    const s = SCRIPT.shots[shot.idx];
+    el('rect', { width: 1920, height: 1080, fill: 'var(--ink)' }, g);
+    P.hills(g, { y: 980, amp: 120, n: 4, seed: 9, fill: '#3a342e', filter: 'none' });
+    const W = 1400, H = 640, top = 200;
+    const clipId = `clip_${shot.id}`, cp = el('clipPath', { id: clipId }, g), cr = el('rect', { x: 960, y: top - 20, width: 0, height: H + 40 }, cp);
+    const paper = el('g', { 'clip-path': `url(#${clipId})` }, g);
+    el('rect', { x: 960 - W / 2, y: top, width: W, height: H, fill: 'var(--card-paper)', filter: 'url(#shNear)' }, paper);
+    el('rect', { x: 960 - W / 2 + 30, y: top + 24, width: W - 60, height: H - 48, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3, opacity: .6 }, paper);
+    const head = el('g', { opacity: 0 }, paper);
+    el('rect', { x: 960 - 80, y: top + 60, width: 160, height: 76, rx: 8, fill: 'var(--red)' }, head);
+    const ht = el('text', { x: 960, y: top + 115, 'text-anchor': 'middle', 'font-size': 50, class: 'brush', fill: 'var(--card-paper)' }, head); ht.textContent = s.heading || '意思';
+    const bodyLines = (s.body || (s.lines || []).map(l => typeof l === 'string' ? l : l.text).join('')).split(/\n/).flatMap(p => wrapCJK(p, 18));
+    const y0 = top + 150 + (H - 150 - (bodyLines.length - 1) * 92) / 2 + 20;   // 文字在標題下方的空間垂直置中
+    const rows = bodyLines.map((line, i) => {
+      const t = el('text', { x: 960, y: y0 + i * 92, 'text-anchor': 'middle', 'font-size': 60, 'font-weight': 700, fill: 'var(--card-ink)', opacity: 0 }, paper);
+      richText(t, line); return t;
+    });
+    const rollL = el('g', null, g), rollR = el('g', null, g);
+    [rollL, rollR].forEach(r => { el('rect', { x: -18, y: top - 30, width: 36, height: H + 60, rx: 14, fill: 'var(--trunk)', filter: 'url(#shA)' }, r); el('rect', { x: -10, y: top - 44, width: 20, height: 20, rx: 6, fill: 'var(--gold)' }, r); el('rect', { x: -10, y: top + H + 24, width: 20, height: 20, rx: 6, fill: 'var(--gold)' }, r); });
+    return { cr, rollL, rollR, W, head, rows, lines: shot.lines };
+  },
+  scrollRender(o, lt, shot) {
+    const k = E.inOut(seg(lt, .1, 1.2)), w = o.W * k;
+    o.cr.setAttribute('x', f1(960 - w / 2)); o.cr.setAttribute('width', f1(w));
+    o.rollL.setAttribute('transform', `translate(${f1(960 - w / 2 - 14)} 0)`);
+    o.rollR.setAttribute('transform', `translate(${f1(960 + w / 2 + 14)} 0)`);
+    o.head.setAttribute('opacity', f1(seg(lt, 1.0, 1.4) * 100) / 100);
+    // 每一行跟著旁白逐行出現
+    const L0 = shot.lines[0], rs = L0 ? L0.rel : 1.4, re = L0 ? shot.lines[shot.lines.length - 1].relEnd : 3;
+    o.rows.forEach((r, i) => { const a = lerp(rs, re, i / Math.max(1, o.rows.length)) - .2; r.setAttribute('opacity', f1(seg(lt, a, a + .5) * 100) / 100); });
+  },
+};
+
+/* =========================================================
+   ③ 分鏡：上課想說話，先舉手（社會技巧小故事，第一人稱「我」）
+   場景：現代教室。老師在左邊黑板前，學生坐在右邊、面向左（老師）。
+   ========================================================= */
+const FLOOR = 940, KID_S = 2.3;
+function buildClass(ctx) {
+  const back = ctx.layer(.3), C = P.classroom(back);
+  const fl = ctx.layer(1);
+  const W = { C };
+  W.teacher = makePerson(fl, { outfit: 'modern', cloth: 'cloth2', hair: 'long' });
+  // 我（小明）：桌子在左邊（面向老師）
+  P.chair(fl, 1200, FLOOR, 80); W.kid = makePerson(fl, { outfit: 'modern', cloth: 'cloth4', hair: 'short' }); P.desk(fl, 880, FLOOR, 250, 132);
+  P.chair(fl, 1690, FLOOR, 80); W.mate = makePerson(fl, { outfit: 'modern', cloth: 'cloth3', hair: 'ponytail' }); P.desk(fl, 1370, FLOOR, 250, 132);
+  // 燈泡（好點子）
+  W.bulb = el('g', { opacity: 0 }, ctx.layer(1.05));
+  el('circle', { r: 70, fill: 'url(#sunGlowG)' }, W.bulb);
+  el('circle', { cy: -6, r: 30, fill: 'var(--sun)', filter: 'url(#shA)' }, W.bulb);
+  el('rect', { x: -13, y: 20, width: 26, height: 20, rx: 4, fill: 'var(--ink-soft)' }, W.bulb);
+  return W;
+}
+function animClass(W, lt) { W.C.hourH.setAttribute('transform', `rotate(${f1(300 + lt * .5)})`); W.C.minH.setAttribute('transform', `rotate(${f1(lt * 6)})`); }
+// 老師說話：手勢慢慢比劃
+function teacherTalk(W, lt, q = {}) { const id = idle(lt, 5); W.teacher.pose({ x: 470, y: FLOOR, s: 2.7, dir: 1, armF: 30 + 22 * Math.sin(lt * 1.6), armB: 10, head: 2 * Math.sin(lt), mouth: Math.sin(lt * 7) > .2 ? 'o' : null, bob: id.bob, blink: id.blink, ...q }); }
+function kidSit(W, lt, q = {}) { const id = idle(lt, 1); W.kid.pose({ x: 1200, y: FLOOR, s: KID_S, dir: -1, sit: 1, armF: 72, armB: 60, bob: id.bob, blink: id.blink, ...q }); }
+function mateSit(W, lt, q = {}) { const id = idle(lt, 7); W.mate.pose({ x: 1690, y: FLOOR, s: KID_S * .97, dir: -1, sit: 1, armF: 70, armB: 58, bob: id.bob, blink: id.blink, ...q }); }
+
+const SHOT_DEFS = {
+  title: { cine: .2, sfx: () => [[.35, 'brush', .7], [1.95, 'stamp', 1]] },
+  end: { cine: .25, sfx: () => [[1.95, 'stamp', 1]] },
+  steps: { cine: .2, sfx: ctx => ctx.shot.lines.map(L => [L.rel - .1, 'pop', .7]) },
+  question: { cine: .25, sfx: () => [[.1, 'pop', 1]] },
+
+  /* s1：上課，老師說話，大家認真聽（遠景） */
+  s1: {
+    drift: 24, cam: [[960, 560, 1], [960, 580, 1.05]],
+    build(g, ctx) { ctx.W = buildClass(ctx); },
+    render(lt, ctx) { const W = ctx.W; animClass(W, lt); teacherTalk(W, lt); kidSit(W, lt); mateSit(W, lt); },
+  },
+  /* s2：我想到好點子（中景推近我，燈泡亮起） */
+  s2: {
+    drift: 14, cam: [[1120, 640, 1.2], [1140, 650, 1.3]], cine: .55,
+    build(g, ctx) { ctx.W = buildClass(ctx); },
+    render(lt, ctx) {
+      const W = ctx.W, L = ctx.line(0), b = seg(lt, L.s + .7, L.s + 1.2), eager = seg(lt, L.s + 1.6, L.s + 2.2);
+      animClass(W, lt); teacherTalk(W, lt); mateSit(W, lt);
+      W.bulb.setAttribute('opacity', f1(b * 100) / 100);
+      W.bulb.setAttribute('transform', `translate(1215 ${f1(560 - 10 * Math.sin(lt * 3))}) scale(${f1(Math.max(.01, E.back(b)) * 100) / 100})`);
+      kidSit(W, lt, { brow: b > .5 ? 'up' : null, mouth: b > .5 ? 'grin' : null, lean: 8 * eager, bob: -Math.abs(Math.sin(lt * 6)) * 4 * eager });
+    },
+    sfx: ctx => [[ctx.line(0).s + .7, 'pop', 1], [ctx.line(0).s + .9, 'sparkle', .8]],
+  },
+  /* s3：如果直接大聲說…（我摀住嘴、停下來想；老師和同學的表情） */
+  s3: {
+    drift: 12, cam: [[960, 600, 1.08], [960, 590, 1.12]], cine: .45,
+    build(g, ctx) { ctx.W = buildClass(ctx); },
+    render(lt, ctx) {
+      const W = ctx.W, L = ctx.line(0), cover = E.inOut(seg(lt, L.s + .2, L.s + .8)), react = seg(lt, L.s + 2.4, L.s + 2.9);
+      animClass(W, lt);
+      teacherTalk(W, lt, react > .5 ? { armF: 20, mouth: 'flat', brow: 'worried' } : {});
+      kidSit(W, lt, { armF: lerp(72, 158, cover), mouth: 'flat', brow: 'worried', head: 6 * cover });
+      mateSit(W, lt, react > .5 ? { brow: 'up', mouth: 'o', lean: -6 } : {});
+    },
+  },
+  /* s4：我舉手、安靜等，老師叫我，我說出來（中景） */
+  s4: {
+    drift: 16, cam: [[860, 640, 1.14], [920, 650, 1.2]], cine: .6,
+    times(ctx) { const L0 = ctx.line(0), L1 = ctx.line(1); return { up: L0.s + .2, call: L1.s + .3, speak: L1.s + 1.6, chime: L1.s + 1.8 }; },
+    build(g, ctx) { ctx.W = buildClass(ctx); },
+    render(lt, ctx) {
+      const W = ctx.W, T = SHOT_DEFS.s4.times(ctx);
+      animClass(W, lt);
+      const hand = E.out(seg(lt, T.up, T.up + .5)) * (1 - E.inOut(seg(lt, T.speak - .4, T.speak)));
+      const call = E.inOut(seg(lt, T.call, T.call + .5)), talk = lt > T.speak;
+      teacherTalk(W, lt, lt > T.call ? { armF: lerp(30, 88, call), mouth: lt < T.speak ? 'o' : 'grin', head: -4 } : { armF: 20, mouth: null });
+      kidSit(W, lt, { armF: lerp(72, 148, hand), mouth: talk ? (Math.sin(lt * 8) > 0 ? 'o' : 'grin') : 'flat', brow: lt > T.call && !talk ? 'up' : null, lean: talk ? 4 : 0 });
+      mateSit(W, lt, { head: talk ? -6 : 0, mouth: talk ? null : 'flat' });
+    },
+    sfx(ctx) { const T = SHOT_DEFS.s4.times(ctx); return [[T.up + .1, 'whoosh', .4], [T.chime, 'chime', 1], [T.chime + .3, 'sparkle', .7]]; },
+  },
+};
+
+/* =========================================================
+   引擎：建立分鏡、依時間畫出每一格
+   ========================================================= */
+let RUN = [];
+function buildAll() {
+  const world = $('world'), lights = $('lightLayer');
+  world.textContent = ''; lights.textContent = ''; RUN = [];
+  TIMING.shots.forEach(shot => {
+    const def = SHOT_DEFS[shot.id] || {};
+    const wrap = el('g', { 'data-shot': shot.id, display: 'none' }, world);
+    const cam = el('g', null, wrap);
+    const lw = el('g', { display: 'none' }, lights), lcam = el('g', null, lw);
+    const layers = [];
+    const ctx = {
+      shot, def, dur: shot.dur, rand: rng(shot.idx * 977 + 13), lights: lcam,
+      layer(depth) { const g = el('g', { 'data-depth': depth }, cam); layers.push({ g, depth }); return g; },
+      lightLayer(depth) { const g = el('g', { 'data-depth': depth }, lcam); layers.push({ g, depth }); return g; },
+      line(i) { const L = shot.lines[i] || shot.lines[shot.lines.length - 1]; return L ? { s: L.rel, e: L.relEnd } : { s: 0, e: shot.dur }; },
+    };
+    let card = null;
+    if (shot.type === 'title' || shot.type === 'end') card = CARD.title(cam, shot, shot.type === 'end');
+    else if (shot.type === 'scroll') card = CARD.scroll(cam, shot);
+    else if (shot.type === 'steps') card = CARD.steps(cam, shot);
+    else if (shot.type === 'question') card = CARD.question(cam, shot);
+    if (def.build) def.build(cam, ctx);
+    RUN.push({ shot, def, wrap, cam, lw, lcam, layers, ctx, card, mask: null });
+  });
+}
+function camAt(r, lt) {
+  const d = r.def, k = clamp(lt / r.shot.dur);
+  if (typeof d.cam === 'function') return d.cam(lt, r.ctx);
+  const [a, b] = d.cam || [[960, 540, 1], [960, 540, r.shot.type === 'story' ? 1.04 : 1.02]];
+  const e = E.inOut(k); return [lerp(a[0], b[0], e), lerp(a[1], b[1], e), lerp(a[2], b[2], e)];
+}
+function renderShot(r, lt) {
+  const [cx, cy, z] = camAt(r, lt);
+  const tf = `translate(960 540) scale(${f1(z * 1000) / 1000}) translate(${f1(-cx)} ${f1(-cy)})`;
+  r.cam.setAttribute('transform', tf); r.lcam.setAttribute('transform', tf);
+  const drift = (r.def.drift ?? 20) * lerp(-1, 1, E.sine(clamp(lt / r.shot.dur)));
+  r.layers.forEach(L => L.g.setAttribute('transform', `translate(${f1(-drift * L.depth)} 0)`));
+  if (r.card) {
+    if (r.shot.type === 'scroll') CARD.scrollRender(r.card, lt, r.shot);
+    else if (r.shot.type === 'steps') CARD.stepsRender(r.card, lt, r.shot);
+    else if (r.shot.type === 'question') CARD.questionRender(r.card, lt, r.shot);
+    else CARD.titleRender(r.card, lt);
+  }
+  if (r.def.render) r.def.render(lt, r.ctx);
+}
+function setMask(r, k, kind) {
+  if (kind !== 'ink' || k >= 1) { if (r.mask) { r.wrap.removeAttribute('mask'); r.lw.removeAttribute('mask'); } r.wrap.setAttribute('opacity', kind === 'fade' && k < 1 ? f1(k * 1000) / 1000 : 1); return; }
+  if (!r.mask) {
+    const m = el('mask', { id: 'mask_' + r.shot.id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1920, height: 1080 }, $('film').querySelector('defs'));
+    el('rect', { width: 1920, height: 1080, fill: '#000' }, m);
+    r.maskC = el('circle', { cx: 960, cy: 560, r: 0, fill: '#fff', filter: 'url(#inkMaskF)' }, m);
+    r.mask = m;
+  }
+  r.maskC.setAttribute('r', f1(E.inOut(k) * 1350));
+  r.wrap.setAttribute('mask', `url(#mask_${r.shot.id})`); r.lw.setAttribute('mask', `url(#mask_${r.shot.id})`);
+  r.wrap.setAttribute('opacity', 1);
+}
+function renderAt(t) {
+  t = clamp(t, 0, TIMING.total);
+  let cur = RUN[0];
+  RUN.forEach((r, i) => {
+    const s = r.shot, td = TRANS_DUR[s.trans] || 0;
+    const next = RUN[i + 1], tdN = next ? (TRANS_DUR[next.shot.trans] || 0) : 0;
+    const from = s.start - td / 2, to = s.end + tdN / 2;
+    const vis = t >= from && t < to || (i === RUN.length - 1 && t >= s.start);
+    r.wrap.setAttribute('display', vis ? 'inline' : 'none'); r.lw.setAttribute('display', vis ? 'inline' : 'none');
+    if (!vis) return;
+    if (t >= s.start) cur = r;
+    const k = td ? E.inOut(seg(t, from, s.start + td / 2)) : 1;
+    setMask(r, k, s.trans);
+    renderShot(r, t - s.start);
+  });
+  // 時段、表演氛圍
+  const lt = t - cur.shot.start;
+  setTOD(cur.def.tod ? cur.def.tod(lt, cur.ctx) : 0);
+  const cine = typeof cur.def.cine === 'function' ? cur.def.cine(lt, cur.ctx) : (cur.def.cine ?? (cur.shot.type === 'story' ? .45 : .2));
+  $('cineFx').setAttribute('opacity', f1(cine * clamp(lt / 1.2) * 100) / 100);
+  // 字幕
+  const sb = TIMING.subs.find(s => t >= s.start - .05 && t < s.end + .12);
+  const subs = $('subs'), st = $('subText');
+  if (sb) {
+    if (st.textContent !== sb.text) {
+      st.textContent = sb.text;
+      const w = [...sb.text].length * 54 + 70;
+      const bg = $('subBg'); bg.setAttribute('x', f1(960 - w / 2)); bg.setAttribute('y', 944); bg.setAttribute('width', f1(w)); bg.setAttribute('height', 84);
+    }
+    subs.setAttribute('opacity', 1);
+  } else subs.setAttribute('opacity', 0);
+  // 開頭淡入、結尾淡出
+  $('blackout').setAttribute('opacity', f1(Math.max(1 - seg(t, 0, .6), seg(t, TIMING.total - .9, TIMING.total)) * 100) / 100);
+}
+
+/* =========================================================
+   聲音：全部用 Web Audio 合成（OfflineAudioContext 算成音檔）
+   - 音樂軌 0.64，旁白出現時讓位到約 4 成；音效軌各自 0.02～0.25
+   - 和聲規則：強拍旋律一定是和弦音；弱拍經過音只用八分音符；避開與和弦撞小二度
+   ========================================================= */
+const BPM = 76, BEAT = 60 / BPM, BAR = BEAT * 4;
+const CHORDS = { C: [48, 52, 55], Am: [45, 48, 52], F: [41, 45, 48], G: [43, 47, 50], Dm: [50, 53, 57], Em: [52, 55, 59] };
+const PROG = { calm: ['C', 'Am', 'F', 'G'], happy: ['C', 'G', 'Am', 'G'], sad: ['Am', 'F', 'C', 'G'], tense: ['Am', 'Am', 'F', 'G'] };
+const DENS = { calm: .38, happy: .55, sad: .28, tense: .22 };
+const PENTA = [0, 2, 4, 7, 9];                                  // 宮調五聲音階（C D E G A）
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function safe(n, ch) { return CHORDS[ch].every(c => { const iv = ((n - c) % 12 + 12) % 12; return iv !== 1 && iv !== 11; }); }
+function moodAt(t) { const s = TIMING.shots.find(s => t >= s.start && t < s.end) || TIMING.shots[TIMING.shots.length - 1]; return s.mood; }
+
+function buildAudio(ctx) {
+  const total = TIMING.total, R = rng(2024);
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(ctx.destination);
+  const master = ctx.createGain(); master.gain.value = 1; master.connect(comp);
+  const mus = ctx.createGain(); mus.connect(master);
+  const fade = ctx.createGain(); fade.connect(mus);
+  const sfx = ctx.createGain(); sfx.gain.value = 1; sfx.connect(master);
+  // 音樂淡入淡出
+  fade.gain.setValueAtTime(0, 0); fade.gain.linearRampToValueAtTime(1, 1.5);
+  fade.gain.setValueAtTime(1, Math.max(1.6, total - 2.6)); fade.gain.linearRampToValueAtTime(0, total);
+  // 旁白讓位（合併重疊區段）
+  const LV = .64, DUCK = .64 * .4, iv = [];
+  TIMING.lines.forEach(L => { const a = L.start - .25, b = L.end + .2; if (iv.length && a <= iv[iv.length - 1][1] + .6) iv[iv.length - 1][1] = b; else iv.push([a, b]); });
+  mus.gain.setValueAtTime(LV, 0);
+  iv.forEach(([a, b]) => { mus.gain.setValueAtTime(LV, Math.max(0, a - .3)); mus.gain.linearRampToValueAtTime(DUCK, Math.max(.01, a)); mus.gain.setValueAtTime(DUCK, b); mus.gain.linearRampToValueAtTime(LV, b + .6); });
+  // 白噪音（固定種子，每次一樣）
+  const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0), nr = rng(7); for (let i = 0; i < nd.length; i++) nd[i] = nr() * 2 - 1;
+  const noise = (t, dur, f0, f1_, q, vol, type = 'bandpass') => {
+    const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1_, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.05, dur * .3)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(sfx); s.start(t); s.stop(t + dur + .05);
+  };
+  const tone = (dest, t, freq, dur, vol, type = 'sine', glide = 0, att = .005) => {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq * (1 + glide), t); if (glide) o.frequency.exponentialRampToValueAtTime(freq, t + .07);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05);
+  };
+  // 古箏感的撥弦：基音＋整數倍泛音，起音有一點點滑音
+  const pluck = (t, m, v) => { const f = mtof(m); tone(fade, t, f, 1.8, v, 'sine', .012); tone(fade, t, f * 2, 1.0, v * .35, 'sine'); tone(fade, t, f * 3, .5, v * .12, 'sine'); };
+  const pad = (t, dur, ch) => {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(fade);
+    CHORDS[ch].forEach(m => [-4, 4].forEach(c => {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = mtof(m + 12); o.detune.value = c;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.012, t + .9); g.gain.setValueAtTime(.012, t + dur - .6); g.gain.linearRampToValueAtTime(0, t + dur + .4);
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + .5);
+    }));
+  };
+  // ---- 配樂：逐小節 ----
+  const nBars = Math.ceil(total / BAR); let prev = 72;
+  const scale = []; for (let m = 62; m <= 86; m++) if (PENTA.includes(m % 12)) scale.push(m);
+  for (let b = 0; b < nBars; b++) {
+    const t0 = b * BAR; if (t0 > total - .5) break;
+    const last = t0 + BAR >= total - 2.8;                        // 最後一小節落在主和弦
+    const mood = moodAt(t0 + .01), ch = last ? 'C' : PROG[mood][b % 4];
+    pad(t0, BAR, ch);
+    tone(fade, t0, mtof(CHORDS[ch][0] - 12), 1.6, .07, 'triangle');                 // 低音：根音
+    tone(fade, t0 + BEAT * 2, mtof(CHORDS[ch][0] - 12 + 7), 1.4, .05, 'triangle');   // 低音：五度
+    if (mood === 'tense') for (let k = 0; k < 4; k++) tone(fade, t0 + k * BEAT, 900, .06, .025, 'sine');   // 木魚
+    if (last) { pluck(t0, 72, .1); pluck(t0 + .04, 79, .05); pluck(t0 + .08, 84, .06); break; }
+    for (let s = 0; s < 8; s++) {
+      const strong = s === 0 || s === 4, t = t0 + s * BEAT / 2;
+      if (strong) {
+        if (mood === 'sad' && s === 4 && R() < .5) continue;
+        const cand = scale.filter(m => CHORDS[ch].some(c => (m - c) % 12 === 0));
+        cand.sort((a, c) => Math.abs(a - prev) - Math.abs(c - prev));
+        const m = cand[R() < .7 ? 0 : Math.min(1, cand.length - 1)]; prev = m; pluck(t, m, .085);
+      } else if (R() < DENS[mood]) {
+        const i = scale.indexOf(prev), m = scale[clamp(i + (R() < .5 ? -1 : 1), 0, scale.length - 1)];
+        if (!safe(m, ch)) continue;
+        prev = m; pluck(t, m, .055);
+      }
+    }
+  }
+  // ---- 音效（分鏡的 sfx）----
+  const SFX = {
+    thud: (t, v) => { tone(sfx, t, 120, .35, .3 * v, 'sine', -.55); noise(t, .12, 900, 200, .8, .12 * v, 'lowpass'); },
+    whoosh: (t, v) => noise(t, .6, 300, 2200, 1.2, .09 * v),
+    pop: (t, v) => tone(sfx, t, 700, .12, .1 * v, 'sine', -.4),
+    chime: (t, v) => [1, 2, 3, 4].forEach((h, i) => tone(sfx, t, 1046.5 * h, 1.6 / (i + 1), .05 * v / (i + 1))),
+    stamp: (t, v) => { tone(sfx, t, 90, .25, .25 * v, 'sine', -.3); noise(t, .08, 2000, 400, .7, .1 * v, 'lowpass'); },
+    brush: (t, v) => noise(t, .9, 1800, 3500, .6, .03 * v),
+    step: (t, v) => noise(t, .06, 600, 300, 1, .05 * v, 'lowpass'),
+    bird: (t, v) => [0, .14, .3].forEach(d => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(2600, t + d); o.frequency.exponentialRampToValueAtTime(3900, t + d + .07); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.025 * v, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + .09); o.connect(g); g.connect(sfx); o.start(t + d); o.stop(t + d + .12); }),
+    wind: (t, v) => noise(t, 2.4, 300, 700, .5, .05 * v, 'lowpass'),
+    sparkle: (t, v) => [0, .09, .18, .27].forEach((d, i) => tone(sfx, t + d, mtof(84 + [0, 4, 7, 12][i]), .5, .03 * v)),
+  };
+  RUN.forEach(r => {
+    if (!r.def.sfx) return;
+    r.def.sfx(r.ctx).forEach(([lt, name, v]) => { const t = r.shot.start + lt; if (SFX[name] && t >= 0 && t < total) SFX[name](t, v ?? 1); });
+  });
+}
+async function renderAudioBuffer(sr = 48000) {
+  const ctx = new OfflineAudioContext(2, Math.ceil(TIMING.total * sr), sr);
+  buildAudio(ctx); return ctx.startRendering();
+}
+/* 錄影工具用：回傳 16-bit 立體聲 PCM 的 base64 */
+async function renderAudioB64(sr = 48000) {
+  const buf = await renderAudioBuffer(sr), L = buf.getChannelData(0), Rr = buf.getChannelData(1), n = L.length;
+  const out = new Int16Array(n * 2); for (let i = 0; i < n; i++) { out[i * 2] = clamp(L[i], -1, 1) * 32767; out[i * 2 + 1] = clamp(Rr[i], -1, 1) * 32767; }
+  const bytes = new Uint8Array(out.buffer); let s = ''; const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  return btoa(s);
+}
+
+/* =========================================================
+   紙紋：用濾鏡畫一次，烤成圖片（不要每幀重算濾鏡）
+   ========================================================= */
+function bakePaper() {
+  return new Promise(res => {
+    const svg = `<svg xmlns="${NS}" width="1920" height="1080"><filter id="p" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".025 .11" numOctaves="3" seed="4" result="fib"/>
+      <feColorMatrix in="fib" type="matrix" values="0 0 0 0 .55  0 0 0 0 .48  0 0 0 0 .36  0 0 0 -2.6 1.5" result="a"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 .4  0 0 0 0 .35  0 0 0 0 .28  0 0 0 -2.2 1.1" result="b"/>
+      <feMerge><feMergeNode in="a"/><feMergeNode in="b"/></feMerge></filter>
+      <rect width="1920" height="1080" fill="#fff"/><rect width="1920" height="1080" filter="url(#p)"/></svg>`;
+    const img = new Image();
+    img.onload = () => { try { const c = document.createElement('canvas'); c.width = 1920; c.height = 1080; c.getContext('2d').drawImage(img, 0, 0); $('paperTex').setAttribute('href', c.toDataURL('image/jpeg', .9)); } catch (e) { } res(); };
+    img.onerror = () => res();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+
+/* =========================================================
+   對外介面（錄影工具用）＋預覽播放器
+   ========================================================= */
+const isRender = /[?&]render=1/.test(location.search);
+if (isRender) document.body.classList.add('render');
+buildAll(); renderAt(0);
+window.__script = SCRIPT;
+window.__timing = () => TIMING;
+window.__computeTiming = durs => computeTiming(durs);
+window.__setTiming = tm => { TIMING = tm; lastTod = -1; buildAll(); renderAt(0); return TIMING.total; };
+window.__renderAt = t => { renderAt(t); };
+window.__renderAudio = sr => renderAudioB64(sr);
+window.__ready = Promise.all([document.fonts ? document.fonts.ready : 0, bakePaper()]).then(() => { renderAt(0); return true; });
+
+// ---- 預覽播放器（雙擊打開時用；錄影模式不啟動）----
+if (!isRender) {
+  let playing = false, t0 = 0, at = 0, actx = null, src = null, abuf = null, voices = {};
+  const btn = $('btnPlay'), scrub = $('scrub'), clock = $('clock');
+  const stopAudio = () => { try { src && src.stop(); } catch (e) { } src = null; Object.values(voices).forEach(a => { a.pause(); }); };
+  async function play() {
+    if (!actx) actx = new AudioContext();
+    if (!abuf) { btn.textContent = '… 準備聲音'; abuf = await renderAudioBuffer(actx.sampleRate); }
+    await actx.resume();
+    if (!TIMING.estimated) TIMING.lines.forEach(L => { if (!voices[L.key]) { voices[L.key] = new Audio(L.file); voices[L.key].preload = 'auto'; } });
+    src = actx.createBufferSource(); src.buffer = abuf; src.connect(actx.destination); src.start(0, at);
+    t0 = actx.currentTime - at; playing = true; btn.textContent = '❚❚ 暫停';
+    TIMING.lines.forEach(L => { const v = voices[L.key]; if (!v) return; const d = L.start - at; if (d >= 0) v.__tm = setTimeout(() => { v.currentTime = 0; v.play().catch(() => { }); }, d * 1000); });
+    requestAnimationFrame(loop);
+  }
+  function pause() { playing = false; stopAudio(); Object.values(voices).forEach(v => clearTimeout(v.__tm)); btn.textContent = '▶ 播放'; }
+  function loop() {
+    if (!playing) return;
+    at = actx.currentTime - t0;
+    if (at >= TIMING.total) { at = TIMING.total; pause(); }
+    renderAt(at); scrub.value = Math.round(at / TIMING.total * 1000);
+    clock.textContent = `${at.toFixed(1)} / ${TIMING.total.toFixed(1)}${TIMING.estimated ? '（估）' : ''}`;
+    if (playing) requestAnimationFrame(loop);
+  }
+  btn.onclick = () => { if (playing) pause(); else { if (at >= TIMING.total - .05) at = 0; play(); } };
+  scrub.oninput = () => { const was = playing; if (was) pause(); at = scrub.value / 1000 * TIMING.total; renderAt(at); clock.textContent = `${at.toFixed(1)} / ${TIMING.total.toFixed(1)}`; };
+  document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); btn.click(); } });
+  window.__ready.then(() => { clock.textContent = `0.0 / ${TIMING.total.toFixed(1)}${TIMING.estimated ? '（估）' : ''}`; });
+}
+})();
+</script>
+</body>
+</html>

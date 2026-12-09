@@ -34,6 +34,9 @@
   --cloth1:#5f7d9c; --cloth1-dk:#465f78;   /* 主角衣服 */
   --cloth2:#b8674a; --cloth2-dk:#8f4c35;   /* 配角衣服 */
   --cloth3:#8a9a5b; --cloth3-dk:#6b7a42;
+  --cloth4:#e0a43c; --cloth4-dk:#b97f22;   /* 現代角色上衣 */
+  --pants:#3f4d63; --pants-dk:#2e394b;     /* 現代長褲 */
+  --wall:#eadcbd; --floor:#b48d5c; --board:#3b5747; --chalk:#f2efe4;
   --trunk:#6b4a32; --trunk-dk:#4e3524;
   --leaf:#5e8f4e; --leaf-dk:#456f3a;
   --sun:#ffd76a; --moon:#f4f1dc; --cloud:#fffaf0;
@@ -113,7 +116,11 @@ body.render #stage{width:100vw;height:100vh}
 </div>
 
 <!-- ===== ② 腳本：旁白、字幕、分鏡的唯一來源（tools/make_video.mjs 也讀這裡） =====
-  shots[].type：title（片頭）｜story（故事，預設）｜scroll（卷軸文字卡）｜end（片尾）
+  最上層：title（片頭大字，成語就寫成語）、zhuyin（每字注音，可省略）、seal（片頭印章字，預設「成語」，
+          可寫「社會技巧」「今天學」，空字串＝不蓋章）、subtitle 或 source（片頭小字）、voice、rate
+  shots[].type：title（片頭）｜story（故事，預設）｜scroll（卷軸文字卡）｜steps（步驟卡）｜question（問題卡）｜end（片尾）
+  shots[].items：steps 的步驟（最多 4 項，旁白句數＝步驟數時一句對一項）
+  shots[].pause：question 結尾留給學生討論的秒數（畫面右下角有計時圈）
   shots[].lines：這一格要唸的旁白，一句一個字串；數字寫國字
                  TTS 唸錯破音字時改寫成 {"text":"字幕用的正確字","say":"給 TTS 唸的同音字"}
   shots[].mood：calm｜happy｜tense｜sad（配樂氣氛）
@@ -122,7 +129,8 @@ body.render #stage{width:100vw;height:100vh}
 -->
 <script id="script-data" type="application/json">
 {
-  "idiom": "成語範例",
+  "title": "成語範例",
+  "seal": "成語",
   "zhuyin": ["ㄔㄥˊ", "ㄩˇ", "ㄈㄢˋ", "ㄌㄧˋ"],
   "source": "出自《範例》",
   "voice": "zh-TW-HsiaoChenNeural",
@@ -191,7 +199,7 @@ function richText(t, str, accentFill) {
    腳本與時間軸
    ========================================================= */
 const SCRIPT = JSON.parse($('script-data').textContent);
-const TYPE_DEFAULT = { title: { lead: .9, tail: 1.6, min: 4.5, trans: 'cut' }, story: { lead: .5, tail: .8 }, scroll: { lead: 1.4, tail: 1.6, min: 5 }, end: { lead: 1.0, tail: 2.6, min: 5 } };
+const TYPE_DEFAULT = { steps: { lead: .9, tail: 1.4, min: 5 }, question: { lead: .9, tail: 1.6, min: 4 }, title: { lead: .9, tail: 1.6, min: 4.5, trans: 'cut' }, story: { lead: .5, tail: .8 }, scroll: { lead: 1.4, tail: 1.6, min: 5 }, end: { lead: 1.0, tail: 2.6, min: 5 } };
 const TRANS_DUR = { fade: .9, ink: 1.3, cut: 0 };
 const GAP = .32;                // 同一格裡句子之間的停頓
 const CPS = 4.2;                // 沒有真實旁白時，每秒約唸幾個字（估算用）
@@ -214,7 +222,7 @@ function computeTiming(durs) {
   let t = 0; const shots = [], subs = [], lines = [];
   SCRIPT.shots.forEach((s, si) => {
     const type = s.type || 'story', d = TYPE_DEFAULT[type];
-    const lead = s.lead ?? d.lead, tail = s.tail ?? d.tail;
+    const lead = s.lead ?? d.lead, tail = (s.tail ?? d.tail) + (s.pause || 0);   // pause：問題卡留給學生討論的秒數
     const shot = { id: s.id, type, idx: si, start: t, lines: [], trans: si === 0 ? 'cut' : (s.trans || d.trans || 'fade'), mood: s.mood || (type === 'story' ? 'calm' : 'happy') };
     let lt = lead;
     (s.lines || []).forEach((ln, li) => {
@@ -294,6 +302,28 @@ const P = {
     el('circle', { cx: -10, cy: -200, r: 50, fill: o.leafDk || 'var(--leaf-dk)', opacity: .5 }, crown);
     return t;
   },
+  /* 現代教室背景：牆、窗、黑板、時鐘；回傳 {hourH, minH} 讓分鏡轉動時鐘 */
+  classroom(g, o = {}) {
+    el('rect', { x: -300, y: -300, width: 2520, height: 1600, fill: 'var(--wall)' }, g);
+    const win = el('g', { filter: 'url(#sh)' }, g);
+    el('rect', { x: 150, y: 170, width: 420, height: 400, fill: 'var(--trunk)' }, win);
+    el('rect', { x: 170, y: 190, width: 380, height: 360, fill: 'url(#gSky)' }, win);
+    P.cloud(win, 300, 300, .6); P.sun(win, 470, 260, 34);
+    el('path', { d: 'M360 190 V550 M170 370 H550', stroke: 'var(--trunk)', 'stroke-width': 12 }, win);
+    const bd = el('g', { filter: 'url(#sh)' }, g);
+    el('rect', { x: 720, y: 170, width: 860, height: 380, rx: 6, fill: 'var(--trunk-dk)' }, bd);
+    el('rect', { x: 740, y: 190, width: 820, height: 340, fill: 'var(--board)' }, bd);
+    el('path', { d: 'M800 270 q40 -30 80 0 t80 0 t80 0 M800 340 h260 M800 400 h180', stroke: 'var(--chalk)', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', opacity: .8 }, bd);
+    const clk = el('g', { transform: 'translate(1730 250)', filter: 'url(#sh)' }, g);
+    el('circle', { r: 70, fill: 'var(--card-paper)', stroke: 'var(--trunk-dk)', 'stroke-width': 10 }, clk);
+    const hourH = el('path', { d: 'M0 0 V-34', stroke: 'var(--ink)', 'stroke-width': 8, 'stroke-linecap': 'round' }, clk);
+    const minH = el('path', { d: 'M0 0 V-54', stroke: 'var(--ink)', 'stroke-width': 5, 'stroke-linecap': 'round' }, clk);
+    el('rect', { x: -300, y: o.floorY || 880, width: 2520, height: 500, fill: 'var(--floor)', filter: 'url(#sh)' }, g);
+    return { hourH, minH };
+  },
+  /* 書桌（x 是左緣，y 是地板）與凳子（x 是中心） */
+  desk(g, x, y, w = 330, h = 175) { const d = el('g', { filter: 'url(#sh)' }, g); el('rect', { x, y: y - h, width: w, height: 22, rx: 4, fill: 'var(--trunk)' }, d); el('path', { d: `M${x + 20} ${y - h + 22} V${y} M${x + w - 20} ${y - h + 22} V${y}`, stroke: 'var(--trunk-dk)', 'stroke-width': 14 }, d); return d; },
+  chair(g, x, y, h = 75) { const c = el('g', { filter: 'url(#sh)' }, g); el('rect', { x: x - 65, y: y - h, width: 130, height: 16, rx: 4, fill: 'var(--trunk)' }, c); el('path', { d: `M${x - 47} ${y - h + 16} L${x - 53} ${y} M${x + 47} ${y - h + 16} L${x + 53} ${y}`, stroke: 'var(--trunk-dk)', 'stroke-width': 10 }, c); return c; },
   /* 古代小屋：夯土牆＋黑瓦屋頂 */
   house(g, x, y, s = 1) {
     const h = el('g', { transform: `translate(${x} ${y}) scale(${s})`, filter: 'url(#sh)' }, g);
@@ -317,15 +347,22 @@ function makePerson(parent, o = {}) {
   const body = el('g', null, root);                   // 整個人（站、坐、彎腰的位移）
   const legB = el('g', null, body), armB = el('g', null, body);
   const torso = el('g', null, body), legF = el('g', null, body), armF = el('g', null, body), head = el('g', null, body);
+  const modern = o.outfit === 'modern';               // outfit:'modern' 現代 T 恤＋長褲；預設古代短褐
   const mkLeg = (g, dk) => {
-    el('path', { d: `M-7 0 L-6 ${BODY.legL - 6} L7 ${BODY.legL - 6} L7 0Z`, fill: `var(--${dk ? cloth + '-dk' : 'ink-soft'})` }, g);
+    el('path', { d: `M-7 0 L-6 ${BODY.legL - 6} L7 ${BODY.legL - 6} L7 0Z`, fill: modern ? `var(--${dk ? 'pants-dk' : 'pants'})` : `var(--${dk ? cloth + '-dk' : 'ink-soft'})` }, g);
     el('path', { d: `M-7 ${BODY.legL - 8} h18 q4 0 4 8 h-22Z`, fill: 'var(--ink)' }, g);  // 布鞋
   };
   mkLeg(legB, true); mkLeg(legF, false);
   // 身體：及膝短衣（短褐）＋腰帶
-  el('path', { d: `M-20 ${BODY.shY} Q0 ${BODY.shY - 8} 20 ${BODY.shY} L27 ${BODY.hipY + 22} Q0 ${BODY.hipY + 30} -27 ${BODY.hipY + 22}Z`, fill: `var(--${cloth})` }, torso);
-  el('path', { d: `M-4 ${BODY.shY - 4} L10 ${BODY.hipY - 8}`, stroke: `var(--${cloth}-dk)`, 'stroke-width': 4, fill: 'none' }, torso);   // 交領
-  el('rect', { x: -23, y: BODY.hipY - 10, width: 46, height: 9, rx: 3, fill: `var(--${cloth}-dk)` }, torso);
+  if (modern) {
+    el('rect', { x: -14, y: BODY.hipY - 4, width: 28, height: 22, rx: 6, fill: 'var(--pants)' }, torso);   // 褲頭
+    el('path', { d: `M-19 ${BODY.shY} Q0 ${BODY.shY - 7} 19 ${BODY.shY} L22 ${BODY.hipY + 4} Q0 ${BODY.hipY + 9} -22 ${BODY.hipY + 4}Z`, fill: `var(--${cloth})` }, torso);
+    el('path', { d: `M-7 ${BODY.shY - 3} Q0 ${BODY.shY + 6} 7 ${BODY.shY - 3}`, stroke: `var(--${cloth}-dk)`, 'stroke-width': 3, fill: 'none' }, torso);   // 圓領
+  } else {
+    el('path', { d: `M-20 ${BODY.shY} Q0 ${BODY.shY - 8} 20 ${BODY.shY} L27 ${BODY.hipY + 22} Q0 ${BODY.hipY + 30} -27 ${BODY.hipY + 22}Z`, fill: `var(--${cloth})` }, torso);
+    el('path', { d: `M-4 ${BODY.shY - 4} L10 ${BODY.hipY - 8}`, stroke: `var(--${cloth}-dk)`, 'stroke-width': 4, fill: 'none' }, torso);   // 交領
+    el('rect', { x: -23, y: BODY.hipY - 10, width: 46, height: 9, rx: 3, fill: `var(--${cloth}-dk)` }, torso);
+  }
   const mkArm = (g, front) => {
     el('path', { d: `M-8 0 Q-9 ${BODY.armL * .5} -6 ${BODY.armL - 8} L7 ${BODY.armL - 8} Q9 ${BODY.armL * .5} 8 0Z`, fill: `var(--${front ? cloth : cloth + '-dk'})` }, g);
     el('circle', { cx: 0, cy: BODY.armL - 4, r: 7, fill: 'var(--skin)' }, g);
@@ -336,12 +373,15 @@ function makePerson(parent, o = {}) {
   el('rect', { x: -6, y: BODY.headY + 12, width: 12, height: 14, fill: 'var(--skin-dk)' }, head);
   el('circle', { cx: 0, cy: BODY.headY, r: BODY.headR, fill: 'var(--skin)' }, head);
   el('path', { d: `M-18 ${BODY.headY + 2} Q-20 ${BODY.headY - 24} 2 ${BODY.headY - 21} Q18 ${BODY.headY - 18} 17 ${BODY.headY - 6} Q4 ${BODY.headY - 12} -8 ${BODY.headY - 6} Q-10 ${BODY.headY + 4} -18 ${BODY.headY + 6}Z`, fill: 'var(--hair)' }, head);
+  if (o.hair === 'ponytail') el('path', { d: `M-16 ${BODY.headY - 10} Q-34 ${BODY.headY - 6} -30 ${BODY.headY + 18} Q-24 ${BODY.headY + 4} -14 ${BODY.headY - 2}Z`, fill: 'var(--hair)' }, head);   // 馬尾
+  if (o.hair === 'long') el('path', { d: `M-18 ${BODY.headY - 8} Q-24 ${BODY.headY + 16} -16 ${BODY.headY + 30} L2 ${BODY.headY + 26} Q-6 ${BODY.headY + 8} -4 ${BODY.headY - 8}Z`, fill: 'var(--hair)' }, head);    // 長髮
   if (o.hair === 'scarf') el('path', { d: `M-19 ${BODY.headY - 6} Q0 ${BODY.headY - 30} 19 ${BODY.headY - 8} L19 ${BODY.headY - 2} Q0 ${BODY.headY - 18} -19 ${BODY.headY}Z`, fill: `var(--${o.scarf || 'cloth2'})` }, head);
-  else if (o.hair !== 'short') el('circle', { cx: -4, cy: BODY.headY - 22, r: 8, fill: 'var(--hair)' }, head);   // 髮髻（hair:'short' 現代短髮）
+  else if (!['short', 'ponytail', 'long'].includes(o.hair)) el('circle', { cx: -4, cy: BODY.headY - 22, r: 8, fill: 'var(--hair)' }, head);   // 髮髻（hair:'short' 現代短髮）
   const eye = el('ellipse', { cx: 9, cy: BODY.headY - 1, rx: 2.2, ry: 2.6, fill: 'var(--ink)' }, head);
   el('path', { d: `M14 ${BODY.headY + 3} q3 1 2 4`, stroke: 'var(--skin-dk)', 'stroke-width': 2, fill: 'none' }, head);   // 鼻
+  const brow = el('path', { d: `M5 ${BODY.headY - 7} q4 -2 8 0`, stroke: 'var(--hair)', 'stroke-width': 2.4, fill: 'none', 'stroke-linecap': 'round' }, head);
   const mouth = el('path', { d: `M5 ${BODY.headY + 9} q4 2 7 0`, stroke: 'var(--ink)', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' }, head);
-  const Pp = { root, body, legB, legF, armB, armF, torso, head, hand, eye, mouth };
+  const Pp = { root, body, legB, legF, armB, armF, torso, head, hand, eye, mouth, brow };
   /* 姿勢：x,y 腳底位置；dir 1 朝右、-1 朝左；角度單位是度（正值＝往前） */
   Pp.pose = (q) => {
     const s = q.s ?? o.s ?? 1, dir = q.dir ?? 1;
@@ -355,7 +395,12 @@ function makePerson(parent, o = {}) {
     armB.setAttribute('transform', `translate(-6 ${BODY.shY + 6}) rotate(${f1(-(q.armB ?? 0))})`);
     head.setAttribute('transform', `rotate(${f1(q.head || 0)} 0 ${BODY.headY + 16})`);
     eye.setAttribute('ry', q.blink ? .5 : 2.6);
-    mouth.setAttribute('d', q.mouth === 'o' ? `M6 ${BODY.headY + 8} a3 3 0 1 0 .1 0` : q.mouth === 'sad' ? `M5 ${BODY.headY + 11} q4 -3 7 0` : `M5 ${BODY.headY + 9} q4 2 7 0`);
+    // 表情：mouth 'o' 驚訝／'sad' 難過／'grin' 開心大笑／'flat' 平淡；brow 'up' 驚訝／'angry' 生氣／'worried' 擔心
+    const hy = BODY.headY, M = { o: `M6 ${hy + 8} a3 3 0 1 0 .1 0`, sad: `M5 ${hy + 11} q4 -3 7 0`, grin: `M4 ${hy + 8} q5 6 10 0 z`, flat: `M5 ${hy + 10} h7` };
+    mouth.setAttribute('d', M[q.mouth] || `M5 ${hy + 9} q4 2 7 0`);
+    mouth.setAttribute('fill', q.mouth === 'grin' ? 'var(--ink)' : 'none');
+    const B = { up: `M5 ${hy - 10} q4 -3 8 0`, angry: `M5 ${hy - 9} l8 3`, worried: `M5 ${hy - 6} l8 -3` };
+    brow.setAttribute('d', B[q.brow] || `M5 ${hy - 7} q4 -2 8 0`);
   };
   Pp.pose({ x: 0, y: 0 });
   return Pp;
@@ -381,7 +426,8 @@ function idle(lt, seed = 0) { return { bob: Math.sin(lt * 2.1 + seed) * 1.2, bli
    ========================================================= */
 const CARD = {
   title(g, shot, end) {
-    const chars = [...SCRIPT.idiom], n = chars.length, size = end ? 190 : 230, gap = size * 1.12;
+    const chars = [...(SCRIPT.title || SCRIPT.idiom || '')], n = chars.length;
+    const size = Math.min(end ? 190 : 230, 1560 / (n * 1.12)), gap = size * 1.12;
     const x0 = 960 - gap * (n - 1) / 2, cy = end ? 470 : 520;
     el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
     P.hills(g, { y: 900, amp: 90, n: 4, seed: 4, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
@@ -396,15 +442,17 @@ const CARD = {
     });
     const seal = el('g', { transform: `translate(${x0 + gap * (n - 1) + size * .78} ${cy - size * .55})`, opacity: 0 }, g);
     el('rect', { x: -40, y: -40, width: 80, height: 80, rx: 6, fill: 'var(--red)' }, seal);
-    const st = el('text', { x: 0, y: 14, 'text-anchor': 'middle', 'font-size': 34, class: 'brush', fill: 'var(--card-paper)' }, seal); st.textContent = '成語';
+    const sealTxt = [...(SCRIPT.seal ?? '成語')], sl = sealTxt.length > 2 ? [sealTxt.slice(0, 2).join(''), sealTxt.slice(2, 4).join('')] : [sealTxt.join('')];
+    if (!sealTxt.length) seal.setAttribute('display', 'none');
+    sl.forEach((ln, i) => { const st = el('text', { x: 0, y: sl.length > 1 ? (i ? 30 : -4) : 14, 'text-anchor': 'middle', 'font-size': sl.length > 1 ? 28 : 34, class: 'brush', fill: 'var(--card-paper)' }, seal); st.textContent = ln; });
     const sub = el('text', { x: 960, y: cy + size * .48 + 110, 'text-anchor': 'middle', 'font-size': 46, fill: 'var(--ink-soft)', opacity: 0 }, g);
-    if (end && SCRIPT.shots[shot.idx].body) richText(sub, SCRIPT.shots[shot.idx].body); else sub.textContent = SCRIPT.source || '';
+    if (end && SCRIPT.shots[shot.idx].body) richText(sub, SCRIPT.shots[shot.idx].body); else sub.textContent = SCRIPT.subtitle || SCRIPT.source || '';
     return { stroke, L, items, seal, sub, cy, size };
   },
   titleRender(o, lt) {
     o.stroke.setAttribute('stroke-dashoffset', f1(o.L * (1 - E.out(seg(lt, .1, 1.2)))));
     o.items.forEach((it, i) => {
-      const k = E.inOut(seg(lt, .35 + i * .32, .35 + i * .32 + .55));
+      const iv = Math.min(.32, 2.4 / o.items.length), k = E.inOut(seg(lt, .35 + i * iv, .35 + i * iv + .55));   // 字多時每字寫快一點
       it.cr.setAttribute('height', f1(it.size * 1.25 * k));
       it.zy.setAttribute('opacity', f1(seg(lt, 1.6 + i * .08, 2.1 + i * .08) * 100) / 100);
     });
@@ -414,6 +462,64 @@ const CARD = {
     const tr = o.seal.getAttribute('transform').replace(/ scale\([^)]*\)| rotate\([^)]*\)/g, '');
     o.seal.setAttribute('transform', `${tr} rotate(-6) scale(${f1(sc * 100) / 100})`);
     o.sub.setAttribute('opacity', f1(seg(lt, 2.4, 3.0) * 100) / 100);
+  },
+  /* 步驟卡：heading＋items（最多 4 項）；每項跟著對應的旁白句出現，正在講的那一項會亮起來 */
+  steps(g, shot) {
+    const s = SCRIPT.shots[shot.idx], items = (s.items || []).slice(0, 4), n = items.length;
+    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+    P.hills(g, { y: 960, amp: 90, n: 4, seed: 6, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    const head = el('g', { opacity: 0 }, g);
+    const hw = [...(s.heading || '我可以這樣做')].length * 64 + 120;
+    el('rect', { x: 960 - hw / 2, y: 96, width: hw, height: 104, rx: 52, fill: 'var(--accent)', filter: 'url(#shA)' }, head);
+    const ht = el('text', { x: 960, y: 168, 'text-anchor': 'middle', 'font-size': 60, 'font-weight': 900, fill: '#fff' }, head); ht.textContent = s.heading || '我可以這樣做';
+    const rowH = Math.min(170, 640 / Math.max(1, n)), top = 250 + (680 - rowH * n) / 2;
+    const rows = items.map((txt, i) => {
+      const y = top + i * rowH, gg = el('g', { opacity: 0 }, g);
+      const card = el('rect', { x: 330, y: y + 8, width: 1260, height: rowH - 26, rx: 28, fill: '#fffdf6', stroke: 'var(--paper-dk)', 'stroke-width': 4, filter: 'url(#shA)' }, gg);
+      el('circle', { cx: 420, cy: y + rowH / 2 - 5, r: 46, fill: 'var(--accent)' }, gg);
+      const nt = el('text', { x: 420, y: y + rowH / 2 + 15, 'text-anchor': 'middle', 'font-size': 56, 'font-weight': 900, fill: '#fff' }, gg); nt.textContent = i + 1;
+      const t = el('text', { x: 500, y: y + rowH / 2 + 18, 'font-size': Math.min(62, rowH * .42), 'font-weight': 700, fill: 'var(--card-ink)' }, gg); richText(t, txt);
+      return { gg, card, y };
+    });
+    return { head, rows };
+  },
+  stepsRender(o, lt, shot) {
+    o.head.setAttribute('opacity', f1(seg(lt, .1, .5) * 100) / 100);
+    const n = o.rows.length, L = shot.lines;
+    const at = i => L.length === n ? L[i].rel - .15 : lerp(L[0] ? L[0].rel : .6, L.length ? L[L.length - 1].relEnd - 1 : 3, i / Math.max(1, n));
+    const endAt = i => L.length === n ? L[i].relEnd : at(i + 1);
+    o.rows.forEach((r, i) => {
+      const k = E.out(seg(lt, at(i), at(i) + .45)), on = lt >= at(i) && lt < endAt(i) + .1;
+      r.gg.setAttribute('opacity', f1(k * 100) / 100);
+      r.gg.setAttribute('transform', `translate(${f1((1 - k) * 60)} 0)`);
+      r.card.setAttribute('stroke', on ? 'var(--accent)' : 'var(--paper-dk)');
+    });
+  },
+  /* 問題卡：大問號＋問題（body）；pause 秒數內顯示一圈慢慢走完的討論計時 */
+  question(g, shot) {
+    const s = SCRIPT.shots[shot.idx];
+    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+    P.hills(g, { y: 960, amp: 90, n: 4, seed: 12, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    const q = el('g', { transform: 'translate(960 300)' }, g);
+    el('circle', { r: 130, fill: 'var(--accent)', filter: 'url(#shNear)' }, q);
+    const qt = el('text', { y: 62, 'text-anchor': 'middle', 'font-size': 190, 'font-weight': 900, fill: '#fff' }, q); qt.textContent = '？';
+    const hd = el('text', { x: 960, y: 520, 'text-anchor': 'middle', 'font-size': 46, fill: 'var(--ink-soft)', opacity: 0 }, g); hd.textContent = s.heading || '想一想';
+    const rows = (s.body || (s.lines || []).map(l => typeof l === 'string' ? l : l.text).join('')).split(/\n/).flatMap(p => wrapCJK(p, 15)).slice(0, 3).map((ln, i) => {
+      const t = el('text', { x: 960, y: 640 + i * 100, 'text-anchor': 'middle', 'font-size': 76, 'font-weight': 900, fill: 'var(--card-ink)', opacity: 0 }, g); richText(t, ln); return t;
+    });
+    let ring = null;
+    if (s.pause) { ring = el('circle', { cx: 1760, cy: 940, r: 54, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 12, transform: 'rotate(-90 1760 940)', 'stroke-dasharray': f1(2 * Math.PI * 54), opacity: 0 }, g); }
+    return { q, hd, rows, ring, pause: s.pause || 0 };
+  },
+  questionRender(o, lt, shot) {
+    const k = E.back(seg(lt, .05, .6));
+    o.q.setAttribute('transform', `translate(960 300) scale(${f1(Math.max(.01, k) * 100) / 100}) rotate(${f1(Math.sin(lt * 2.2) * 4)})`);
+    o.hd.setAttribute('opacity', f1(seg(lt, .4, .8) * 100) / 100);
+    o.rows.forEach((r, i) => r.setAttribute('opacity', f1(seg(lt, .7 + i * .3, 1.1 + i * .3) * 100) / 100));
+    if (o.ring) {
+      const p0 = shot.dur - o.pause - .6, kk = seg(lt, p0, p0 + o.pause), C = 2 * Math.PI * 54;
+      o.ring.setAttribute('opacity', lt > p0 ? 1 : 0); o.ring.setAttribute('stroke-dashoffset', f1(C * kk));
+    }
   },
   scroll(g, shot) {
     const s = SCRIPT.shots[shot.idx];
@@ -503,6 +609,8 @@ function buildAll() {
     let card = null;
     if (shot.type === 'title' || shot.type === 'end') card = CARD.title(cam, shot, shot.type === 'end');
     else if (shot.type === 'scroll') card = CARD.scroll(cam, shot);
+    else if (shot.type === 'steps') card = CARD.steps(cam, shot);
+    else if (shot.type === 'question') card = CARD.question(cam, shot);
     if (def.build) def.build(cam, ctx);
     RUN.push({ shot, def, wrap, cam, lw, lcam, layers, ctx, card, mask: null });
   });
@@ -521,6 +629,8 @@ function renderShot(r, lt) {
   r.layers.forEach(L => L.g.setAttribute('transform', `translate(${f1(-drift * L.depth)} 0)`));
   if (r.card) {
     if (r.shot.type === 'scroll') CARD.scrollRender(r.card, lt, r.shot);
+    else if (r.shot.type === 'steps') CARD.stepsRender(r.card, lt, r.shot);
+    else if (r.shot.type === 'question') CARD.questionRender(r.card, lt, r.shot);
     else CARD.titleRender(r.card, lt);
   }
   if (r.def.render) r.def.render(lt, r.ctx);
