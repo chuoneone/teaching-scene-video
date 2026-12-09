@@ -70,6 +70,10 @@ const SHOT_DEFS = {
 
 換畫風時改 `P` 與 `makePerson`，所有分鏡會一起換。新的道具也加進 `P`，不要散在各格裡。
 
+## 畫風主題 `theme`
+
+腳本最上層 `"theme": "flat"` 會切換成扁平插畫（詳見 `styles.md`）。程式裡可以用 `FLAT`（true／false）判斷，例如扁平風不畫紙質毛邊：`filter: FLAT ? null : 'url(#inkEdge)'`。投影濾鏡 `sh`／`shFar`／`shNear`／`shA` 在扁平風會自動變成硬邊淡投影，分鏡照用即可。卡片背景用 `cardBg(g, seed)`。
+
 ## 人物 `makePerson(parent, {cloth, outfit, hair, scarf, filter})`
 
 - 原點在兩腳中間的地面，`s=1` 身高約 165 px。故事主角建議 `s` 1.5～2.4。

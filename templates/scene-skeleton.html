@@ -47,6 +47,31 @@
   --font-sub:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
   --font-brush:"DFKai-SB","BiauKai","標楷體","Kaiti TC",serif;
 }
+:root.flat{
+  /* ========== 扁平插畫主題（腳本 "theme": "flat"）：明亮色塊、無紙紋、黑體標題 ========== */
+  --d-sky1:#8ecae6; --k-sky1:#f6a97c; --n-sky1:#16213e;
+  --d-sky2:#e3f3f8; --k-sky2:#fde1b8; --n-sky2:#2f3f6b;
+  --d-far:#bfe0cd;  --k-far:#d7a99a;  --n-far:#2a3958;
+  --d-mid:#8fcaa4;  --k-mid:#b0866e;  --n-mid:#22304a;
+  --d-near:#5fae7f; --k-near:#86634c; --n-near:#18253a;
+  --d-ground:#f2d49b; --k-ground:#d9a26c; --n-ground:#2c2d42;
+  --paper:#f6f3ec; --paper-dk:#e8e1d3;
+  --ink:#1f2d3a; --ink-soft:#5a6b7a;
+  --red:#ef5b45; --red-dk:#c43d2a; --gold:#ffc145;
+  --skin:#f6c9a3; --skin-dk:#e0a983; --hair:#2b2b33;
+  --cloth1:#4a90d9; --cloth1-dk:#3570b0;
+  --cloth2:#ef7a5a; --cloth2-dk:#c95a3c;
+  --cloth3:#5cb88a; --cloth3-dk:#3f9469;
+  --cloth4:#ffb938; --cloth4-dk:#e0962a;
+  --pants:#3d4a66; --pants-dk:#2c364d;
+  --wall:#f4ecdc; --floor:#dcb37f; --board:#2f6b5a; --chalk:#ffffff;
+  --trunk:#8a5a3b; --trunk-dk:#6b442c; --leaf:#5cb88a; --leaf-dk:#3f9469;
+  --sun:#ffd25e; --cloud:#ffffff;
+  --sub-stroke:#1f2d3a; --sub-bg:#1f2d3a;
+  --card-paper:#fbf8f2; --card-ink:#1f2d3a; --accent:#ef5b45; --teal:#3fb6a8;
+  --font-brush:var(--font-sub);
+}
+:root.flat #film .brush{font-weight:900}
 html,body{margin:0;background:#151311;height:100%}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-sub)}
 #stage{position:relative;width:min(100vw,calc((100vh - 56px) * 16 / 9));aspect-ratio:16/9;line-height:0}
@@ -116,8 +141,9 @@ body.render #stage{width:100vw;height:100vh}
 </div>
 
 <!-- ===== ② 腳本：旁白、字幕、分鏡的唯一來源（tools/make_video.mjs 也讀這裡） =====
-  最上層：title（片頭大字，成語就寫成語）、zhuyin（每字注音，可省略）、seal（片頭印章字，預設「成語」，
-          可寫「社會技巧」「今天學」，空字串＝不蓋章）、subtitle 或 source（片頭小字）、voice、rate
+  最上層：theme（畫風主題：papercut 剪紙古風，預設｜flat 扁平插畫，現代主題用這個）
+          title（片頭大字，成語就寫成語）、zhuyin（每字注音，可省略）、seal（片頭印章字／扁平風是標題上方的標籤，
+          剪紙風預設「成語」，可寫「社會技巧」「今天學」，空字串＝不顯示）、subtitle 或 source（片頭小字）、voice、rate
   shots[].type：title（片頭）｜story（故事，預設）｜scroll（卷軸文字卡）｜steps（步驟卡）｜question（問題卡）｜end（片尾）
   shots[].items：steps 的步驟（最多 4 項，旁白句數＝步驟數時一句對一項）
   shots[].pause：question 結尾留給學生討論的秒數（畫面右下角有計時圈）
@@ -199,6 +225,10 @@ function richText(t, str, accentFill) {
    腳本與時間軸
    ========================================================= */
 const SCRIPT = JSON.parse($('script-data').textContent);
+/* 畫風主題："papercut"（預設，剪紙層疊＋紙紋＋毛筆字，適合成語典故）｜"flat"（扁平插畫，適合現代生活、社會技巧、課前動畫） */
+const THEME = SCRIPT.theme || 'papercut', FLAT = THEME === 'flat';
+document.documentElement.classList.toggle('flat', FLAT);
+if (FLAT) document.querySelectorAll('#film feDropShadow').forEach(f => { f.setAttribute('stdDeviation', 0); f.setAttribute('dx', 0); f.setAttribute('flood-opacity', .13); });   // 扁平：硬邊淡投影
 const TYPE_DEFAULT = { steps: { lead: .9, tail: 1.4, min: 5 }, question: { lead: .9, tail: 1.6, min: 4 }, title: { lead: .9, tail: 1.6, min: 4.5, trans: 'cut' }, story: { lead: .5, tail: .8 }, scroll: { lead: 1.4, tail: 1.6, min: 5 }, end: { lead: 1.0, tail: 2.6, min: 5 } };
 const TRANS_DUR = { fade: .9, ink: 1.3, cut: 0 };
 const GAP = .32;                // 同一格裡句子之間的停頓
@@ -421,6 +451,16 @@ function walkTo(lt, x0, x1, t0, t1, s = 1) {
 /* 站著不動時的呼吸與眨眼（不要踏步） */
 function idle(lt, seed = 0) { return { bob: Math.sin(lt * 2.1 + seed) * 1.2, blink: ((lt + seed * .37) % 3.7) < .12 }; }
 
+/* 卡片背景：剪紙風是紙色＋遠山；扁平風是淺色底＋幾個大色圓 */
+function cardBg(g, seed, y = 960) {
+  el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
+  if (!FLAT) { P.hills(g, { y, amp: 90, n: 4, seed, fill: 'var(--paper-dk)', filter: 'url(#shFar)' }); return; }
+  const R = rng(seed * 31 + 5), cols = ['var(--gold)', 'var(--teal)', 'var(--accent)', 'var(--cloth1)'];
+  [[120, 140, 230], [1810, 180, 170], [1760, 960, 260], [180, 990, 150]].forEach(([x, yy, r], i) =>
+    el('circle', { cx: x + (R() - .5) * 60, cy: yy + (R() - .5) * 40, r, fill: cols[(i + seed) % 4], opacity: .16 }, g));
+  for (let i = 0; i < 14; i++) el('circle', { cx: 260 + R() * 1400, cy: 80 + R() * 920, r: 6 + R() * 6, fill: cols[i % 4], opacity: .22 }, g);
+}
+
 /* =========================================================
    片頭、卷軸、片尾（通用卡片）
    ========================================================= */
@@ -429,21 +469,27 @@ const CARD = {
     const chars = [...(SCRIPT.title || SCRIPT.idiom || '')], n = chars.length;
     const size = Math.min(end ? 190 : 230, 1560 / (n * 1.12)), gap = size * 1.12;
     const x0 = 960 - gap * (n - 1) / 2, cy = end ? 470 : 520;
-    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
-    P.hills(g, { y: 900, amp: 90, n: 4, seed: 4, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
-    const stroke = el('path', { d: `M${x0 - size * .8} ${cy + 18} Q960 ${cy - 30} ${x0 + gap * (n - 1) + size * .8} ${cy + 6}`, stroke: 'var(--red)', 'stroke-width': size * .9, fill: 'none', opacity: .16, 'stroke-linecap': 'round', filter: 'url(#inkEdge)' }, g);
+    cardBg(g, 4, 900);
+    const stroke = FLAT
+      ? el('path', { d: `M${x0 - size * .6} ${cy + size * .05} H${x0 + gap * (n - 1) + size * .6}`, stroke: 'var(--gold)', 'stroke-width': size * .32, fill: 'none', opacity: .55, 'stroke-linecap': 'round' }, g)
+      : el('path', { d: `M${x0 - size * .8} ${cy + 18} Q960 ${cy - 30} ${x0 + gap * (n - 1) + size * .8} ${cy + 6}`, stroke: 'var(--red)', 'stroke-width': size * .9, fill: 'none', opacity: .16, 'stroke-linecap': 'round', filter: 'url(#inkEdge)' }, g);
     const L = stroke.getTotalLength ? 2600 : 2600; stroke.setAttribute('stroke-dasharray', L);
     const items = chars.map((c, i) => {
       const x = x0 + i * gap, cg = el('g', null, g);
       const clipId = `clip_${shot.id}_${i}`, cp = el('clipPath', { id: clipId }, g), cr = el('rect', { x: x - size * .6, y: cy - size * .9, width: size * 1.2, height: 0 }, cp);
       const t = el('text', { x, y: cy, 'text-anchor': 'middle', class: 'brush', 'font-size': size, fill: 'var(--card-ink)', 'clip-path': `url(#${clipId})` }, cg); t.textContent = c;
       const zy = el('text', { x, y: cy + size * .48, 'text-anchor': 'middle', 'font-size': size * .2, fill: 'var(--ink-soft)', opacity: 0 }, cg); zy.textContent = (SCRIPT.zhuyin || [])[i] || '';
-      return { cr, zy, size };
+      return { cr, zy, size, cg };
     });
-    const seal = el('g', { transform: `translate(${x0 + gap * (n - 1) + size * .78} ${cy - size * .55})`, opacity: 0 }, g);
-    el('rect', { x: -40, y: -40, width: 80, height: 80, rx: 6, fill: 'var(--red)' }, seal);
-    const sealTxt = [...(SCRIPT.seal ?? '成語')], sl = sealTxt.length > 2 ? [sealTxt.slice(0, 2).join(''), sealTxt.slice(2, 4).join('')] : [sealTxt.join('')];
+    const sealTxt = [...(SCRIPT.seal ?? (FLAT ? '' : '成語'))];
+    const seal = el('g', { transform: FLAT ? `translate(960 ${f1(cy - size * .9 - 62)})` : `translate(${x0 + gap * (n - 1) + size * .78} ${cy - size * .55})`, opacity: 0 }, g);
     if (!sealTxt.length) seal.setAttribute('display', 'none');
+    if (FLAT) {   // 扁平風：標題上方的膠囊標籤
+      const w = sealTxt.length * 44 + 70;
+      el('rect', { x: -w / 2, y: -38, width: w, height: 76, rx: 38, fill: 'var(--accent)' }, seal);
+      const st = el('text', { x: 0, y: 15, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 700, fill: '#fff' }, seal); st.textContent = sealTxt.join('');
+    } else el('rect', { x: -40, y: -40, width: 80, height: 80, rx: 6, fill: 'var(--red)' }, seal);
+    const sl = FLAT ? [] : sealTxt.length > 2 ? [sealTxt.slice(0, 2).join(''), sealTxt.slice(2, 4).join('')] : [sealTxt.join('')];
     sl.forEach((ln, i) => { const st = el('text', { x: 0, y: sl.length > 1 ? (i ? 30 : -4) : 14, 'text-anchor': 'middle', 'font-size': sl.length > 1 ? 28 : 34, class: 'brush', fill: 'var(--card-paper)' }, seal); st.textContent = ln; });
     const sub = el('text', { x: 960, y: cy + size * .48 + 110, 'text-anchor': 'middle', 'font-size': 46, fill: 'var(--ink-soft)', opacity: 0 }, g);
     if (end && SCRIPT.shots[shot.idx].body) richText(sub, SCRIPT.shots[shot.idx].body); else sub.textContent = SCRIPT.subtitle || SCRIPT.source || '';
@@ -453,21 +499,25 @@ const CARD = {
     o.stroke.setAttribute('stroke-dashoffset', f1(o.L * (1 - E.out(seg(lt, .1, 1.2)))));
     o.items.forEach((it, i) => {
       const iv = Math.min(.32, 2.4 / o.items.length), k = E.inOut(seg(lt, .35 + i * iv, .35 + i * iv + .55));   // 字多時每字寫快一點
-      it.cr.setAttribute('height', f1(it.size * 1.25 * k));
+      if (FLAT) {   // 扁平風：字從下面彈上來
+        const kb = seg(lt, .3 + i * iv, .3 + i * iv + .45);
+        it.cr.setAttribute('height', it.size * 1.25);
+        it.cg.setAttribute('opacity', f1(clamp(kb * 3) * 100) / 100);
+        it.cg.setAttribute('transform', `translate(0 ${f1((1 - E.back(kb)) * 60)})`);
+      } else it.cr.setAttribute('height', f1(it.size * 1.25 * k));
       it.zy.setAttribute('opacity', f1(seg(lt, 1.6 + i * .08, 2.1 + i * .08) * 100) / 100);
     });
     const ks = seg(lt, 1.9, 2.15);
     o.seal.setAttribute('opacity', ks > 0 ? 1 : 0);
     const sc = lerp(1.5, 1, E.out(ks));
     const tr = o.seal.getAttribute('transform').replace(/ scale\([^)]*\)| rotate\([^)]*\)/g, '');
-    o.seal.setAttribute('transform', `${tr} rotate(-6) scale(${f1(sc * 100) / 100})`);
+    o.seal.setAttribute('transform', `${tr}${FLAT ? '' : ' rotate(-6)'} scale(${f1((FLAT ? lerp(.6, 1, E.back(ks)) : sc) * 100) / 100})`);
     o.sub.setAttribute('opacity', f1(seg(lt, 2.4, 3.0) * 100) / 100);
   },
   /* 步驟卡：heading＋items（最多 4 項）；每項跟著對應的旁白句出現，正在講的那一項會亮起來 */
   steps(g, shot) {
     const s = SCRIPT.shots[shot.idx], items = (s.items || []).slice(0, 4), n = items.length;
-    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
-    P.hills(g, { y: 960, amp: 90, n: 4, seed: 6, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    cardBg(g, 6);
     const head = el('g', { opacity: 0 }, g);
     const hw = [...(s.heading || '我可以這樣做')].length * 64 + 120;
     el('rect', { x: 960 - hw / 2, y: 96, width: hw, height: 104, rx: 52, fill: 'var(--accent)', filter: 'url(#shA)' }, head);
@@ -498,8 +548,7 @@ const CARD = {
   /* 問題卡：大問號＋問題（body）；pause 秒數內顯示一圈慢慢走完的討論計時 */
   question(g, shot) {
     const s = SCRIPT.shots[shot.idx];
-    el('rect', { width: 1920, height: 1080, fill: 'var(--card-paper)' }, g);
-    P.hills(g, { y: 960, amp: 90, n: 4, seed: 12, fill: 'var(--paper-dk)', filter: 'url(#shFar)' });
+    cardBg(g, 12);
     const q = el('g', { transform: 'translate(960 300)' }, g);
     el('circle', { r: 130, fill: 'var(--accent)', filter: 'url(#shNear)' }, q);
     const qt = el('text', { y: 62, 'text-anchor': 'middle', 'font-size': 190, 'font-weight': 900, fill: '#fff' }, q); qt.textContent = '？';
@@ -523,15 +572,15 @@ const CARD = {
   },
   scroll(g, shot) {
     const s = SCRIPT.shots[shot.idx];
-    el('rect', { width: 1920, height: 1080, fill: 'var(--ink)' }, g);
-    P.hills(g, { y: 980, amp: 120, n: 4, seed: 9, fill: '#3a342e', filter: 'none' });
+    if (FLAT) cardBg(g, 9);
+    else { el('rect', { width: 1920, height: 1080, fill: 'var(--ink)' }, g); P.hills(g, { y: 980, amp: 120, n: 4, seed: 9, fill: '#3a342e', filter: 'none' }); }
     const W = 1400, H = 640, top = 200;
     const clipId = `clip_${shot.id}`, cp = el('clipPath', { id: clipId }, g), cr = el('rect', { x: 960, y: top - 20, width: 0, height: H + 40 }, cp);
     const paper = el('g', { 'clip-path': `url(#${clipId})` }, g);
-    el('rect', { x: 960 - W / 2, y: top, width: W, height: H, fill: 'var(--card-paper)', filter: 'url(#shNear)' }, paper);
-    el('rect', { x: 960 - W / 2 + 30, y: top + 24, width: W - 60, height: H - 48, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3, opacity: .6 }, paper);
+    el('rect', { x: 960 - W / 2, y: top, width: W, height: H, rx: FLAT ? 48 : 0, fill: FLAT ? '#fff' : 'var(--card-paper)', filter: 'url(#shNear)' }, paper);
+    if (!FLAT) el('rect', { x: 960 - W / 2 + 30, y: top + 24, width: W - 60, height: H - 48, fill: 'none', stroke: 'var(--gold)', 'stroke-width': 3, opacity: .6 }, paper);
     const head = el('g', { opacity: 0 }, paper);
-    el('rect', { x: 960 - 80, y: top + 60, width: 160, height: 76, rx: 8, fill: 'var(--red)' }, head);
+    el('rect', { x: 960 - 80, y: top + 60, width: 160, height: 76, rx: FLAT ? 38 : 8, fill: 'var(--red)' }, head);
     const ht = el('text', { x: 960, y: top + 115, 'text-anchor': 'middle', 'font-size': 50, class: 'brush', fill: 'var(--card-paper)' }, head); ht.textContent = s.heading || '意思';
     const bodyLines = (s.body || (s.lines || []).map(l => typeof l === 'string' ? l : l.text).join('')).split(/\n/).flatMap(p => wrapCJK(p, 18));
     const y0 = top + 150 + (H - 150 - (bodyLines.length - 1) * 92) / 2 + 20;   // 文字在標題下方的空間垂直置中
@@ -541,6 +590,7 @@ const CARD = {
     });
     const rollL = el('g', null, g), rollR = el('g', null, g);
     [rollL, rollR].forEach(r => { el('rect', { x: -18, y: top - 30, width: 36, height: H + 60, rx: 14, fill: 'var(--trunk)', filter: 'url(#shA)' }, r); el('rect', { x: -10, y: top - 44, width: 20, height: 20, rx: 6, fill: 'var(--gold)' }, r); el('rect', { x: -10, y: top + H + 24, width: 20, height: 20, rx: 6, fill: 'var(--gold)' }, r); });
+    if (FLAT) { rollL.setAttribute('display', 'none'); rollR.setAttribute('display', 'none'); }
     return { cr, rollL, rollR, W, head, rows, lines: shot.lines };
   },
   scrollRender(o, lt, shot) {
@@ -659,14 +709,14 @@ function renderAt(t) {
     if (!vis) return;
     if (t >= s.start) cur = r;
     const k = td ? E.inOut(seg(t, from, s.start + td / 2)) : 1;
-    setMask(r, k, s.trans);
+    setMask(r, k, FLAT && s.trans === 'ink' ? 'fade' : s.trans);   // 扁平風不用水墨轉場
     renderShot(r, t - s.start);
   });
   // 時段、表演氛圍
   const lt = t - cur.shot.start;
   setTOD(cur.def.tod ? cur.def.tod(lt, cur.ctx) : 0);
   const cine = typeof cur.def.cine === 'function' ? cur.def.cine(lt, cur.ctx) : (cur.def.cine ?? (cur.shot.type === 'story' ? .45 : .2));
-  $('cineFx').setAttribute('opacity', f1(cine * clamp(lt / 1.2) * 100) / 100);
+  $('cineFx').setAttribute('opacity', f1(cine * (FLAT ? .5 : 1) * clamp(lt / 1.2) * 100) / 100);
   // 字幕
   const sb = TIMING.subs.find(s => t >= s.start - .05 && t < s.end + .12);
   const subs = $('subs'), st = $('subText');
@@ -687,11 +737,11 @@ function renderAt(t) {
    - 音樂軌 0.64，旁白出現時讓位到約 4 成；音效軌各自 0.02～0.25
    - 和聲規則：強拍旋律一定是和弦音；弱拍經過音只用八分音符；避開與和弦撞小二度
    ========================================================= */
-const BPM = 76, BEAT = 60 / BPM, BAR = BEAT * 4;
+const BPM = FLAT ? 96 : 76, BEAT = 60 / BPM, BAR = BEAT * 4;
 const CHORDS = { C: [48, 52, 55], Am: [45, 48, 52], F: [41, 45, 48], G: [43, 47, 50], Dm: [50, 53, 57], Em: [52, 55, 59] };
 const PROG = { calm: ['C', 'Am', 'F', 'G'], happy: ['C', 'G', 'Am', 'G'], sad: ['Am', 'F', 'C', 'G'], tense: ['Am', 'Am', 'F', 'G'] };
 const DENS = { calm: .38, happy: .55, sad: .28, tense: .22 };
-const PENTA = [0, 2, 4, 7, 9];                                  // 宮調五聲音階（C D E G A）
+const PENTA = FLAT ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 4, 7, 9];   // 剪紙風：宮調五聲音階；扁平風：C 大調
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function safe(n, ch) { return CHORDS[ch].every(c => { const iv = ((n - c) % 12 + 12) % 12; return iv !== 1 && iv !== 11; }); }
 function moodAt(t) { const s = TIMING.shots.find(s => t >= s.start && t < s.end) || TIMING.shots[TIMING.shots.length - 1]; return s.mood; }
@@ -725,7 +775,9 @@ function buildAudio(ctx) {
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05);
   };
   // 古箏感的撥弦：基音＋整數倍泛音，起音有一點點滑音
-  const pluck = (t, m, v) => { const f = mtof(m); tone(fade, t, f, 1.8, v, 'sine', .012); tone(fade, t, f * 2, 1.0, v * .35, 'sine'); tone(fade, t, f * 3, .5, v * .12, 'sine'); };
+  const pluck = FLAT
+    ? (t, m, v) => { const f = mtof(m); tone(fade, t, f, .7, v * 1.15, 'sine'); tone(fade, t, f * 4, .12, v * .2, 'sine'); }   // 木琴感：短、亮
+    : (t, m, v) => { const f = mtof(m); tone(fade, t, f, 1.8, v, 'sine', .012); tone(fade, t, f * 2, 1.0, v * .35, 'sine'); tone(fade, t, f * 3, .5, v * .12, 'sine'); };
   const pad = (t, dur, ch) => {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(fade);
     CHORDS[ch].forEach(m => [-4, 4].forEach(c => {
@@ -744,6 +796,7 @@ function buildAudio(ctx) {
     pad(t0, BAR, ch);
     tone(fade, t0, mtof(CHORDS[ch][0] - 12), 1.6, .07, 'triangle');                 // 低音：根音
     tone(fade, t0 + BEAT * 2, mtof(CHORDS[ch][0] - 12 + 7), 1.4, .05, 'triangle');   // 低音：五度
+    if (FLAT && (mood === 'calm' || mood === 'happy') && !last) [0, 2].forEach(k => tone(fade, t0 + k * BEAT, 58, .28, .16, 'sine', 1.2));   // 輕輕的大鼓
     if (mood === 'tense') for (let k = 0; k < 4; k++) tone(fade, t0 + k * BEAT, 900, .06, .025, 'sine');   // 木魚
     if (last) { pluck(t0, 72, .1); pluck(t0 + .04, 79, .05); pluck(t0 + .08, 84, .06); break; }
     for (let s = 0; s < 8; s++) {
@@ -795,6 +848,7 @@ async function renderAudioB64(sr = 48000) {
    紙紋：用濾鏡畫一次，烤成圖片（不要每幀重算濾鏡）
    ========================================================= */
 function bakePaper() {
+  if (FLAT) { $('paperTex').setAttribute('display', 'none'); return Promise.resolve(); }   // 扁平風沒有紙紋
   return new Promise(res => {
     const svg = `<svg xmlns="${NS}" width="1920" height="1080"><filter id="p" x="0" y="0" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency=".025 .11" numOctaves="3" seed="4" result="fib"/>
